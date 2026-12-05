@@ -1,0 +1,12 @@
+{
+  "name": "hazem-archive",
+  "compatibility_date": "2026-11-05",
+  "main": "src/worker/index.js",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./app",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  }
+}
