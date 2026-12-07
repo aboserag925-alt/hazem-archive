@@ -1,0 +1,43 @@
+{
+  "name": "د/ حازم طه إسماعيل",
+  "siteName": "أرشيف د/ حازم طه إسماعيل",
+  "tagline": "أرشيف الحلقات والدروس",
+  "lede": "كل حلقات أرشيف د/ حازم طه إسماعيل في مكان واحد: بحث فوري في العناوين، وتصفية بالسنة، وسلاسل مرتبة. الفيديوهات تُعرض من مصادرها الأصلية.",
+  "youtube": "https://www.youtube.com/@drhazemtaha79",
+  "source": {
+    "name": "أرشيف دليل",
+    "url": "https://daliel.net/categories/66"
+  },
+  "bio": {
+    "intro": [],
+    "teachers": [],
+    "works": [],
+    "activities": []
+  },
+  "books": [
+    {
+      "slug": "al-nabi-fi-uyun-al-shia",
+      "title": "النبي في عيون الشيعة",
+      "pages": 284,
+      "author": "د/ حازم طه إسماعيل"
+    },
+    {
+      "slug": "waqafat-aqliyya-maa-al-ithna-ashariyya",
+      "title": "وقفات عقلية مع الاثني عشرية",
+      "pages": 484,
+      "author": "د/ حازم طه إسماعيل"
+    },
+    {
+      "slug": "ghadat-al-madain",
+      "title": "غادة المدائن",
+      "pages": 279,
+      "author": "د/ حازم طه إسماعيل"
+    },
+    {
+      "slug": "huwa-laku",
+      "title": "هو لاكو",
+      "pages": 270,
+      "author": "د/ حازم طه إسماعيل"
+    }
+  ]
+}

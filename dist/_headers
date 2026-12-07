@@ -1,0 +1,8 @@
+/fonts/*
+  Cache-Control: public, max-age=2592000, immutable
+/books/*
+  Cache-Control: public, max-age=86400
+/*.css
+  Cache-Control: public, max-age=600
+/*
+  X-Content-Type-Options: nosniff

@@ -7,7 +7,8 @@
   "scripts": {
     "test": "node --test src/worker/hazem-site.test.mjs",
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "build:static": "node scripts/build-static.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.42.0"

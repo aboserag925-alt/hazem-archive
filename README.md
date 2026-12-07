@@ -35,11 +35,15 @@ npx wrangler dev  # تشغيل محلي
 
 ## النشر
 
-الموقع منشور على Cloudflare Workers بحساب صاحب المشروع:
+الموقع منشور على Cloudflare Pages (خطة مجانية بلا كارت) على `https://hazem-archive.pages.dev`:
 
 ```bash
-npx wrangler deploy
+SITE_ORIGIN="https://hazem-archive.pages.dev" npm run build:static
+npx wrangler pages deploy dist --project-name hazem-archive --branch main
 ```
+
+`npm run build:static` يولّد `dist/` كاملًا (392 صفحة + sitemap + robots + 404 + الأصول) من نفس مولّد الصفحات.
+مسار الـ Worker القديم على `*.workers.dev` مقفول (`workers_dev: false`) حتى لا يظهر أي رابط فيه اسم حساب شخصي.
 
 أو تلقائيًا: اربط هذا الريبو بـ Cloudflare Workers Builds (Workers & Pages → Create → Connect to Git) فيُبنى وينشر مع كل دفع إلى `main`، أو أضف سرّي `CLOUDFLARE_API_TOKEN` و`CLOUDFLARE_ACCOUNT_ID` في إعدادات الريبو ليعمل `.github/workflows/deploy.yml`.
 
