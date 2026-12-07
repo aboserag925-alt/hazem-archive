@@ -144,3 +144,34 @@ footer .fine{font-size:12px; color:var(--muted)}
   .filters .label{min-width:100%}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important; animation:none!important}}
+
+/* ===== الكتب ===== */
+.sec-title{font-family:'Noto Naskh Arabic',serif; color:var(--navy); font-size:clamp(20px,3vw,26px); margin:34px 0 0}
+.sec-sub{color:var(--muted); font-size:14px; margin:6px 0 0}
+.more{margin:16px 0 0}
+.books{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:18px; margin:18px 0 0; padding:0; list-style:none}
+.book{border:1px solid var(--line); border-radius:var(--radius); background:var(--card); overflow:hidden; display:flex; flex-direction:column; box-shadow:0 1px 2px rgba(0,41,107,.05); transition:transform .16s ease, border-color .16s ease, box-shadow .16s ease}
+.book:hover{transform:translateY(-2px); border-color:var(--navy); box-shadow:0 8px 20px rgba(0,41,107,.12)}
+.book-cover{display:block; aspect-ratio:3/4; background:var(--paper-2); overflow:hidden}
+.book-cover img{width:100%; height:100%; object-fit:cover; display:block}
+.book-blank{display:grid; grid-template-rows:1fr auto 1fr; align-items:center; justify-items:center; text-align:center; height:100%; padding:18px; background:linear-gradient(160deg,var(--navy) 0%,var(--navy-2) 100%); box-shadow:inset 0 0 0 5px rgba(253,197,0,.28), inset 0 0 0 6px rgba(253,197,0,.55); color:#fff}
+.book-blank-title{grid-row:2; font-family:'Noto Naskh Arabic',serif; font-size:19px; line-height:1.65; font-weight:700}
+.book-blank-title::after{content:""; display:block; width:34px; height:2px; margin:12px auto 0; background:var(--gold); border-radius:2px}
+.book-blank-author{grid-row:3; align-self:end; font-size:12px; color:rgba(255,255,255,.82)}
+.book-body{padding:12px 13px 14px; display:flex; flex-direction:column; gap:6px; flex:1}
+.book-body h3{font-family:'Noto Naskh Arabic',serif; font-size:16.5px; line-height:1.55; margin:0; color:var(--navy)}
+.book-meta{display:flex; gap:6px; flex-wrap:wrap; color:var(--muted); font-size:12.5px; margin:0}
+.book-meta .dot{opacity:.55}
+.book-note{margin:0; color:var(--muted); font-size:12.5px}
+.book-actions{margin-top:auto; padding-top:8px}
+.book-actions .btn{padding:8px 16px; font-size:13.5px}
+.book-soon{display:inline-block; font-size:12.5px; color:var(--muted); border:1px dashed var(--line-2); border-radius:999px; padding:7px 14px}
+@media(max-width:560px){
+  .books{grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px}
+  .book-body h3{font-size:14.5px}
+  .book-blank{padding:12px}
+  .book-blank-title{font-size:15px}
+  /* على الموبايل: عدد الصفحات في سطر والمؤلف في سطر، بلا نقطة معلقة */
+  .book-meta{flex-direction:column; gap:2px}
+  .book-meta .dot{display:none}
+}

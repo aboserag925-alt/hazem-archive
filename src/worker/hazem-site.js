@@ -186,6 +186,7 @@ function topbar(site, base, active) {
     '<nav class="nav" aria-label="التنقل">' +
     link(base + '/#archive', 'الأرشيف', 'archive') +
     link(base + '/#series', 'السلاسل', 'series') +
+    link(base + '/books', 'كتب', 'books') +
     link(base + '/about', 'عن الشيخ', 'about') +
     '</nav>' +
     '</div></header>';
@@ -297,9 +298,90 @@ function bioBlock(site, base) {
   return '';
 }
 
+/* ============================ الكتب ============================ */
+
+const BOOK_DIR = '/books/';
+
+// كتب الشيخ: كل كتاب له غلاف وملف PDF داخل مجلد الأرشيف نفسه (books/).
+// وضع books/<slug>.jpg وbooks/<slug>.pdf يكفي لظهور الغلاف وزر التحميل؛
+// وإن غاب أحدهما يظهر مكانه فارغًا بدل رابط مكسور. الغلاف يُقبل jpg أو png أو webp أو svg.
+function bookList(site) {
+  const raw = Array.isArray(site.books) ? site.books : [];
+  return raw
+    .filter((book) => book && typeof book.title === 'string' && book.title.trim())
+    .map((book, index) => {
+      const slug = String(book.slug || ('book-' + (index + 1))).trim();
+      return {
+        slug,
+        title: book.title.trim(),
+        pages: Number(book.pages) || 0,
+        author: String(book.author || site.name || 'د/ حازم طه إسماعيل'),
+        note: String(book.note || ''),
+        cover: String(book.cover || ('books/' + slug + '.jpg')).replace(/^\/+/, ''),
+        pdf: String(book.pdf || ('books/' + slug + '.pdf')).replace(/^\/+/, '')
+      };
+    });
+}
+
+async function firstAsset(env, origin, paths) {
+  for (const path of paths) {
+    if (await readAsset(env, origin, '/hazem/' + path)) return path;
+  }
+  return '';
+}
+
+async function loadBooks(site, env, origin) {
+  const books = [];
+  for (const book of bookList(site)) {
+    const stem = book.cover.replace(/\.(jpe?g|png|webp|svg)$/i, '');
+    const cover = await firstAsset(env, origin, [book.cover, stem + '.jpg', stem + '.png', stem + '.webp', stem + '.svg']);
+    const pdf = await firstAsset(env, origin, [book.pdf]);
+    books.push({ ...book, cover, hasCover: Boolean(cover), hasPdf: Boolean(pdf) });
+  }
+  return books;
+}
+
+function bookCard(book, base) {
+  const cover = book.hasCover
+    ? '<img src="' + esc(base + '/' + book.cover) + '" alt="غلاف كتاب ' + esc(book.title) + '" loading="lazy" decoding="async" width="600" height="800">'
+    : '<span class="book-blank"><span class="book-blank-title">' + esc(book.title) + '</span>' +
+      '<span class="book-blank-author">' + esc(book.author) + '</span></span>';
+  const meta = [
+    book.pages ? '<span>' + book.pages + ' صفحة</span>' : '',
+    '<span>' + esc(book.author) + '</span>'
+  ].filter(Boolean).join('<span class="dot" aria-hidden="true">·</span>');
+  const action = book.hasPdf
+    ? '<a class="btn" href="' + esc(base + '/' + book.pdf) + '" download>تحميل PDF</a>'
+    : '<span class="book-soon">ملف PDF يُضاف قريبًا</span>';
+  return '<li class="book">' +
+    '<span class="book-cover">' + cover + '</span>' +
+    '<div class="book-body">' +
+    '<h3>' + esc(book.title) + '</h3>' +
+    '<p class="book-meta">' + meta + '</p>' +
+    (book.note ? '<p class="book-note">' + esc(book.note) + '</p>' : '') +
+    '<div class="book-actions">' + action + '</div>' +
+    '</div></li>';
+}
+
+function booksGrid(books, base) {
+  if (!books.length) return '';
+  return '<ul class="books">' + books.map((book) => bookCard(book, base)).join('') + '</ul>';
+}
+
+function booksSection(site, books, base) {
+  if (!books.length) return '';
+  const name = site.name || 'د/ حازم طه إسماعيل';
+  return '<section id="books" aria-labelledby="books-title">' +
+    '<h2 id="books-title" class="sec-title">كتب ' + esc(name) + '</h2>' +
+    '<p class="sec-sub">' + esc(books.length + ' كتابًا للتحميل بصيغة PDF.') + '</p>' +
+    booksGrid(books, base) +
+    '<p class="more"><a class="btn ghost" href="' + base + '/books">صفحة الكتب</a></p>' +
+    '</section>';
+}
+
 /* ============================ الصفحات ============================ */
 
-function homePage({ site, model, base, origin }) {
+function homePage({ site, model, books, base, origin }) {
   const name = site.name || 'د/ حازم طه إسماعيل';
   const siteName = site.siteName || 'أرشيف د/ حازم طه إسماعيل';
   const description = (site.lede || '').slice(0, 300) ||
@@ -366,10 +448,12 @@ function homePage({ site, model, base, origin }) {
     '<li><b>' + model.items.length + '</b><span>حلقة في الأرشيف</span></li>' +
     '<li><b>' + model.years.length + '</b><span>سنوات</span></li>' +
     '<li><b>' + model.seriesList.length + '</b><span>سلسلة مرتبة</span></li>' +
+    (books && books.length ? '<li><b>' + books.length + '</b><span>كتب للتحميل</span></li>' : '') +
     '</ul>' +
     bioBlock(site, base) +
     '</section>' +
     seriesSection +
+    booksSection(site, books || [], base) +
     '<section id="archive" aria-labelledby="archive-title">' +
     '<h2 id="archive-title" style="font-family:\'Noto Naskh Arabic\',serif;color:#00296B;font-size:clamp(20px,3vw,26px);margin:34px 0 0">الأرشيف الكامل</h2>' +
     '<div class="toolbar">' +
@@ -532,6 +616,59 @@ function seriesPage({ site, model, entry, base, origin }) {
   }) + body;
 }
 
+function booksPage({ site, books, base, origin }) {
+  const name = site.name || 'د/ حازم طه إسماعيل';
+  const canonical = origin + base + '/books';
+  const description = books.length
+    ? 'كتب ' + name + ' المتاحة للتحميل PDF: ' + books.map((book) => '«' + book.title + '»').join('، ') + '.'
+    : 'صفحة كتب ' + name + '.';
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': canonical,
+        url: canonical,
+        name: 'كتب ' + name,
+        description,
+        inLanguage: 'ar',
+        isPartOf: { '@type': 'WebSite', name: site.siteName || name, url: origin + base + '/' }
+      },
+      ...books.map((book) => ({
+        '@type': 'Book',
+        name: book.title,
+        author: { '@type': 'Person', name: book.author },
+        inLanguage: 'ar',
+        ...(book.pages ? { numberOfPages: book.pages } : {}),
+        ...(book.hasPdf ? { url: origin + base + '/' + book.pdf } : {}),
+        ...(book.hasCover ? { image: origin + base + '/' + book.cover } : {})
+      }))
+    ]
+  };
+  const body =
+    topbar(site, base, 'books') +
+    '<main id="main"><div class="wrap">' +
+    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الأرشيف</a><span>/</span><span>الكتب</span></nav>' +
+    '<section class="hero" style="padding-top:18px">' +
+    '<p class="eyebrow">مؤلفاته</p>' +
+    '<h1>كتب ' + esc(name) + '</h1>' +
+    '<p class="lede">' + esc(books.length ? 'غلاف كل كتاب وعدد صفحاته وملف PDF للتحميل.' : 'تُضاف الكتب هنا فور توفر ملفاتها.') + '</p>' +
+    '</section>' +
+    booksGrid(books, base) +
+    '</div></main>' +
+    pageFoot(site, base, origin);
+  return pageHead({
+    site, base, origin, noindex: base !== '',
+    title: 'كتب ' + name,
+    description,
+    canonical,
+    image: origin + base + '/portrait.jpg',
+    imageAlt: name,
+    type: 'website',
+    jsonLd
+  }) + body;
+}
+
 function aboutPage({ site, model, base, origin }) {
   const name = site.name || 'د/ حازم طه إسماعيل';
   const bio = site.bio || {};
@@ -619,6 +756,7 @@ function sitemapXml({ model, base, origin }) {
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     url('/', newest, '1.0') +
     url('/about', '', '0.5') +
+    url('/books', '', '0.6') +
     model.seriesList.map((entry) => url('/series/' + entry.slug, '', '0.6')).join('') +
     model.items.map((item) => url('/lesson/' + item.id, item.d, '0.7')).join('') +
     '</urlset>';
@@ -652,7 +790,7 @@ export async function hazemRoute(request, env, securityHeaders) {
   };
 
   // أصول ثابتة تُخدم من مجلد الأرشيف نفسه (تعمل على الجذر أيضًا).
-  if (STATIC_ASSETS.has(path) || path === '/favicon.ico' || path.startsWith('/fonts/')) {
+  if (STATIC_ASSETS.has(path) || path === '/favicon.ico' || path.startsWith('/fonts/') || path.startsWith(BOOK_DIR)) {
     const assetPath = path === '/favicon.ico' ? '/hazem/favicon.png' : '/hazem' + path;
     const asset = await readAsset(env, url.origin, assetPath);
     if (!asset) return new Response('Not found', { status: 404, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } });
@@ -686,7 +824,12 @@ export async function hazemRoute(request, env, securityHeaders) {
     });
   }
   if (path === '/' || path === '') {
-    return new Response(request.method === 'HEAD' ? null : homePage(ctx), { status: 200, headers: html });
+    const books = await loadBooks(site, env, url.origin);
+    return new Response(request.method === 'HEAD' ? null : homePage({ ...ctx, books }), { status: 200, headers: html });
+  }
+  if (path === '/books' || path === '/books/') {
+    const books = await loadBooks(site, env, url.origin);
+    return new Response(request.method === 'HEAD' ? null : booksPage({ ...ctx, books }), { status: 200, headers: html });
   }
   if (path === '/about' || path === '/about/') {
     return new Response(request.method === 'HEAD' ? null : aboutPage(ctx), { status: 200, headers: html });

@@ -155,6 +155,53 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     assert.ok(home.includes('نص تجريبي'), 'النص يظهر في الغلاف أيضًا');
   });
 
+  it('قسم الكتب: أربعة كتب بعناوينها وعدد صفحاتها في الصفحة والغلاف وخريطة الموقع', async () => {
+    assert.equal(site.books.length, 4, 'أربعة كتب في البيانات');
+    const r = await get('/books');
+    assert.equal(r.status, 200);
+    const html = await r.text();
+    assert.equal((html.match(/class="book"/g) || []).length, 4, 'كل الكتب في الصفحة');
+    for (const book of site.books) {
+      assert.ok(html.includes(book.title), 'عنوان: ' + book.title);
+      assert.ok(html.includes(book.pages + ' صفحة'), 'عدد الصفحات: ' + book.title);
+      assert.ok(html.includes('د/ حازم طه إسماعيل'), 'اسم المؤلف');
+    }
+    assert.ok(html.includes('rel="canonical" href="https://site.example/books"'), 'canonical');
+    assert.ok(html.includes('"@type":"Book"'), 'JSON-LD Book');
+    assert.ok(html.includes('"numberOfPages":284'), 'عدد الصفحات في JSON-LD');
+    const home = await (await get('')).text();
+    assert.ok(home.includes('id="books"'), 'قسم الكتب في الغلاف');
+    assert.ok(home.includes('href="/books"'), 'رابط صفحة الكتب');
+    const sitemap = await (await get('/sitemap.xml')).text();
+    assert.ok(sitemap.includes('<loc>https://site.example/books</loc>'), 'صفحة الكتب في الخريطة');
+  });
+
+  it('الكتب: الغلاف وملف PDF يظهران عند وجودهما، ولا رابط مكسور حين يغيبان', async () => {
+    const first = site.books[0];
+    const base = envWith();
+    const withFiles = {
+      HAZEM_HOSTS: '',
+      ASSETS: {
+        async fetch(req) {
+          const path = new URL(req.url).pathname;
+          if (path === '/hazem/books/' + first.slug + '.jpg' || path === '/hazem/books/' + first.slug + '.pdf') {
+            return new Response('x', { status: 200 });
+          }
+          return base.ASSETS.fetch(req);
+        }
+      }
+    };
+    const html = await (await get('/books', withFiles)).text();
+    assert.ok(html.includes('src="/books/' + first.slug + '.jpg"'), 'الغلاف يظهر');
+    assert.ok(html.includes('href="/books/' + first.slug + '.pdf" download'), 'زر التحميل يظهر');
+
+    const missing = envWith({ config: { ...site, books: site.books.map((book) => ({ ...book, cover: 'books/ghost.jpg', pdf: 'books/ghost.pdf' })) } });
+    const empty = await (await get('/books', missing)).text();
+    assert.ok(empty.includes('book-blank'), 'مكان الغلاف الفارغ');
+    assert.ok(empty.includes('ملف PDF يُضاف قريبًا'), 'حالة غياب الملف');
+    assert.ok(!empty.includes('ghost.pdf'), 'لا رابط مكسور');
+  });
+
   it('يعمل من الجذر على أي نطاق، ومعاينات المنصة بلا فهرسة', async () => {
     assert.equal(hazemBase('example.com', {}), '');
     assert.equal(hazemBase('hazem.example', {}), '');
