@@ -178,7 +178,8 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
 
   it('الكتب: الغلاف وملف PDF يظهران عند وجودهما، ولا رابط مكسور حين يغيبان', async () => {
     const first = site.books[0];
-    const base = envWith();
+    const localBooks = site.books.map((book) => ({ ...book, pdf: 'books/' + book.slug + '.pdf' }));
+    const base = envWith({ config: { ...site, books: localBooks } });
     const withFiles = {
       HAZEM_HOSTS: '',
       ASSETS: {
@@ -201,6 +202,19 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     assert.ok(!empty.includes('book-blank'), 'لا غلاف بديل مصمم');
     assert.ok(empty.includes('ملف PDF يُضاف قريبًا'), 'حالة غياب الملف');
     assert.ok(!empty.includes('ghost.pdf'), 'لا رابط مكسور');
+  });
+
+  it('الكتب: روابط تحميل الـrelease في تاب جديد، وفهرس الفصول تحت كل كتاب', async () => {
+    const html = await (await get('/books')).text();
+    const first = site.books[0];
+    assert.ok(html.includes('href="' + first.pdf + '" target="_blank" rel="noopener"'), 'رابط PDF مطلق في تاب جديد');
+    assert.equal((html.match(/releases\/download\/books-v1\/[^"]+\.pdf/g) || []).length, 8, 'أربعة روابط تحميل (الزر + JSON-LD)');
+    assert.equal((html.match(/class="book-toc"/g) || []).length, 4, 'فهرس لكل كتاب');
+    assert.ok(html.includes('فهرس الفصول ('), 'عنوان الفهرس');
+    assert.ok(html.includes('class="toc"'), 'قائمة الفهرس');
+    assert.ok(html.includes('تقديم الشيخ عبد المنعم إسماعيل'), 'فصل من فهرس النبي');
+    assert.ok(/class="toc-p">8</.test(html), 'رقم صفحة PDF');
+    assert.ok(!html.includes('<span class="book-soon">'), 'كل الكتب لها ملف');
   });
 
   it('يعمل من الجذر على أي نطاق، ومعاينات المنصة بلا فهرسة', async () => {

@@ -36,6 +36,12 @@ img{max-width:100%}
 .nav a{padding:7px 12px; border-radius:999px; font-size:13.5px; text-decoration:none; color:var(--navy)}
 .nav a:hover{background:var(--tint); text-decoration:none}
 .nav a[aria-current="page"]{background:var(--navy); color:#fff}
+.yt-btn{display:inline-flex; align-items:center; gap:7px; padding:7px 14px; border-radius:999px; border:1px solid var(--line-2); background:var(--card); color:var(--navy); font-weight:700; font-size:13px; text-decoration:none; white-space:nowrap; transition:border-color .15s ease, box-shadow .15s ease}
+.yt-btn:hover{border-color:var(--navy); box-shadow:0 4px 12px rgba(0,41,107,.10); text-decoration:none}
+.yt-btn .yt-ico{width:17px; height:17px; color:#D22B2B; flex:0 0 auto}
+.topbar-yt{margin-inline-start:6px}
+.foot-yt{margin:14px 0 0}
+.about-cta .yt-btn{margin-inline-start:8px; vertical-align:middle}
 
 /* ===== الغلاف ===== */
 .hero{padding:40px 0 8px}
@@ -141,6 +147,8 @@ footer .fine{font-size:12px; color:var(--muted)}
   .brand b{font-size:17px}
   .brand small{display:none}
   .nav a{padding:6px 10px; font-size:12.5px}
+  .yt-btn{padding:6px 11px; font-size:12.5px}
+  .yt-btn .yt-ico{width:15px; height:15px}
   .filters .label{min-width:100%}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important; animation:none!important}}
@@ -149,7 +157,7 @@ footer .fine{font-size:12px; color:var(--muted)}
 .sec-title{font-family:'Noto Naskh Arabic',serif; color:var(--navy); font-size:clamp(20px,3vw,26px); margin:34px 0 0}
 .sec-sub{color:var(--muted); font-size:14px; margin:6px 0 0}
 .more{margin:16px 0 0}
-.books{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:18px; margin:18px 0 0; padding:0; list-style:none}
+.books{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:18px; margin:18px 0 0; padding:0; list-style:none; align-items:start}
 .book{border:1px solid var(--line); border-radius:var(--radius); background:var(--card); overflow:hidden; display:flex; flex-direction:column; box-shadow:0 1px 2px rgba(0,41,107,.05); transition:transform .16s ease, border-color .16s ease, box-shadow .16s ease}
 .book:hover{transform:translateY(-2px); border-color:var(--navy); box-shadow:0 8px 20px rgba(0,41,107,.12)}
 .book-cover{display:block; aspect-ratio:3/4; background:var(--paper-2); overflow:hidden}
@@ -166,6 +174,18 @@ footer .fine{font-size:12px; color:var(--muted)}
 .book-actions{margin-top:auto; padding-top:8px}
 .book-actions .btn{padding:8px 16px; font-size:13.5px}
 .book-soon{display:inline-block; font-size:12.5px; color:var(--muted); border:1px dashed var(--line-2); border-radius:999px; padding:7px 14px}
+.book-toc{margin-top:11px; border-top:1px dashed var(--line-2); padding-top:9px}
+.book-toc summary{cursor:pointer; font-size:13px; font-weight:700; color:var(--navy); list-style:none; display:flex; align-items:center; gap:6px}
+.book-toc summary::-webkit-details-marker{display:none}
+.book-toc summary::after{content:""; width:0; height:0; border-inline-start:4px solid transparent; border-inline-end:4px solid transparent; border-top:5px solid var(--muted); margin-inline-start:auto; transition:transform .15s ease}
+.book-toc[open] summary::after{transform:rotate(180deg)}
+.toc{margin:9px 0 0; padding:0; list-style:none; max-height:260px; overflow:auto; font-size:12.5px}
+.toc li{display:flex; gap:8px; align-items:baseline; padding:3px 0; border-bottom:1px dotted rgba(0,41,107,.12)}
+.toc li:last-child{border-bottom:0}
+.toc .toc-t{flex:1; color:#33415c; line-height:1.5}
+.toc .toc-p{color:var(--navy); font-variant-numeric:tabular-nums; font-size:12px}
+.toc-l1{padding-inline-start:12px}
+.toc-l2{padding-inline-start:24px}
 @media(max-width:560px){
   .books{grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px}
   .book-body h3{font-size:14.5px}

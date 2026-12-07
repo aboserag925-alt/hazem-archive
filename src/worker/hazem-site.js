@@ -172,6 +172,15 @@ function pageHead({ site, base, origin, title, description, canonical, image, im
     '<a class="skip" href="#main">تجاوز إلى المحتوى</a>';
 }
 
+const YT_ICON = '<svg class="yt-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 7.2a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.84.43A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.84-.43a2.5 2.5 0 0 0 1.76-1.77A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z"/></svg>';
+
+// زر القناة على يوتيوب: يُستخدم في الهيدر والفوتر وصفحة «عن الشيخ».
+function ytButton(site, extraClass) {
+  if (!site || !site.youtube) return '';
+  return '<a class="yt-btn' + (extraClass ? ' ' + extraClass : '') + '" href="' + esc(site.youtube) + '" target="_blank" rel="noopener">' +
+    YT_ICON + '<span>القناة على يوتيوب</span></a>';
+}
+
 function topbar(site, base, active) {
   const link = (href, label, key) =>
     '<a href="' + href + '"' + (active === key ? ' aria-current="page"' : '') + '>' + label + '</a>';
@@ -189,6 +198,7 @@ function topbar(site, base, active) {
     link(base + '/books', 'كتب', 'books') +
     link(base + '/about', 'عن الشيخ', 'about') +
     '</nav>' +
+    ytButton(site, 'topbar-yt') +
     '</div></header>';
 }
 
@@ -197,7 +207,8 @@ function pageFoot(site, base, origin) {
   const sourceName = (site.source && site.source.name) || '';
   return '<footer><div class="wrap">' +
     '<p>المصدر الأصلي للحلقات: ' + (sourceUrl ? '<a href="' + esc(sourceUrl) + '" rel="noopener nofollow" target="_blank">' + esc(sourceName) + '</a>' : esc(sourceName)) +
-    (site.youtube ? ' · وقناته على <a href="' + esc(site.youtube) + '" rel="noopener" target="_blank">يوتيوب</a>' : '') + '</p>' +
+    '</p>' +
+    (site.youtube ? '<p class="foot-yt">' + ytButton(site) + '</p>' : '') +
     '<p class="fine">الفيديوهات تُعرض من مصادرها الأصلية ولا تُعاد استضافتها. الحقوق محفوظة لأصحابها.</p>' +
     '<p class="fine"><a href="' + base + '/about">عن الشيخ</a> · <a href="' + base + '/sitemap.xml">خريطة الموقع</a></p>' +
     '</div></footer>' +
@@ -318,7 +329,9 @@ function bookList(site) {
         author: String(book.author || site.name || 'د/ حازم طه إسماعيل'),
         note: String(book.note || ''),
         cover: String(book.cover || ('books/' + slug + '.jpg')).replace(/^\/+/, ''),
-        pdf: String(book.pdf || ('books/' + slug + '.pdf')).replace(/^\/+/, '')
+        // pdf قد يكون رابطًا مطلقًا (GitHub Releases) أو مسارًا محليًا داخل الموقع.
+        pdf: String(book.pdf || ('books/' + slug + '.pdf')).trim(),
+        index: String(book.index || ('books/' + slug + '-index.json')).trim()
       };
     });
 }
@@ -330,15 +343,44 @@ async function firstAsset(env, origin, paths) {
   return '';
 }
 
+async function loadChapters(env, origin, path) {
+  const res = await readAsset(env, origin, '/hazem/' + path);
+  if (!res) return [];
+  let raw = null;
+  try { raw = await res.json(); } catch { return []; }
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c) => c && typeof c.title === 'string' && c.title.trim())
+    .map((c) => ({
+      title: c.title.trim(),
+      page: Number(c.pdf_page) || 0,
+      level: Math.min(Math.max(Number(c.level) || 0, 0), 2)
+    }));
+}
+
 async function loadBooks(site, env, origin) {
   const books = [];
   for (const book of bookList(site)) {
     const stem = book.cover.replace(/\.(jpe?g|png|webp|svg)$/i, '');
     const cover = await firstAsset(env, origin, [book.cover, stem + '.jpg', stem + '.png', stem + '.webp', stem + '.svg']);
-    const pdf = await firstAsset(env, origin, [book.pdf]);
-    books.push({ ...book, cover, hasCover: Boolean(cover), hasPdf: Boolean(pdf) });
+    const remotePdf = /^https?:\/\//i.test(book.pdf);
+    const pdf = remotePdf ? book.pdf : await firstAsset(env, origin, [book.pdf]);
+    const chapters = await loadChapters(env, origin, book.index);
+    books.push({ ...book, cover, chapters, hasCover: Boolean(cover), hasPdf: Boolean(pdf), remotePdf });
   }
   return books;
+}
+
+function bookToc(book) {
+  const chapters = Array.isArray(book.chapters) ? book.chapters : [];
+  if (!chapters.length) return '';
+  const items = chapters.map((c) =>
+    '<li class="toc-l' + c.level + '"><span class="toc-t">' + esc(c.title) + '</span>' +
+    (c.page ? '<span class="toc-p">' + c.page + '</span>' : '') + '</li>').join('');
+  return '<details class="book-toc">' +
+    '<summary>فهرس الفصول (' + chapters.length + ')</summary>' +
+    '<ol class="toc">' + items + '</ol>' +
+    '</details>';
 }
 
 function bookCard(book, base) {
@@ -351,8 +393,11 @@ function bookCard(book, base) {
     book.pages ? '<span>' + book.pages + ' صفحة</span>' : '',
     '<span>' + esc(book.author) + '</span>'
   ].filter(Boolean).join('<span class="dot" aria-hidden="true">·</span>');
+  const pdfHref = /^https?:\/\//i.test(book.pdf) ? book.pdf : base + '/' + book.pdf;
   const action = book.hasPdf
-    ? '<a class="btn" href="' + esc(base + '/' + book.pdf) + '" download>تحميل PDF</a>'
+    ? (book.remotePdf
+      ? '<a class="btn" href="' + esc(pdfHref) + '" target="_blank" rel="noopener">تحميل PDF</a>'
+      : '<a class="btn" href="' + esc(pdfHref) + '" download>تحميل PDF</a>')
     : '<span class="book-soon">ملف PDF يُضاف قريبًا</span>';
   return '<li class="book' + (book.hasCover ? '' : ' book-text') + '">' +
     (book.hasCover ? '' : '<span class="book-rule" aria-hidden="true"></span>') +
@@ -362,6 +407,7 @@ function bookCard(book, base) {
     '<p class="book-meta">' + meta + '</p>' +
     (book.note ? '<p class="book-note">' + esc(book.note) + '</p>' : '') +
     '<div class="book-actions">' + action + '</div>' +
+    bookToc(book) +
     '</div></li>';
 }
 
@@ -642,7 +688,7 @@ function booksPage({ site, books, base, origin }) {
         author: { '@type': 'Person', name: book.author },
         inLanguage: 'ar',
         ...(book.pages ? { numberOfPages: book.pages } : {}),
-        ...(book.hasPdf ? { url: origin + base + '/' + book.pdf } : {}),
+        ...(book.hasPdf ? { url: /^https?:\/\//i.test(book.pdf) ? book.pdf : origin + base + '/' + book.pdf } : {}),
         ...(book.hasCover ? { image: origin + base + '/' + book.cover } : {})
       }))
     ]
@@ -714,7 +760,7 @@ function aboutPage({ site, model, base, origin }) {
       return filled.map(([title, list]) =>
         '<section><h2>' + esc(title) + '</h2>' + list.map((p) => '<p>' + esc(p) + '</p>').join('') + '</section>').join('');
     })() +
-    (site.youtube ? '<section><h2>حسابه على يوتيوب</h2><p><a href="' + esc(site.youtube) + '" rel="noopener" target="_blank">' + esc(site.youtube) + '</a></p></section>' : '') +
+    (site.youtube ? '<section><h2>حسابه على يوتيوب</h2><p>كل الحلقات الجديدة تُنشر أولًا على القناة، ومنها تُجمع هنا.</p><p>' + ytButton(site) + '</p></section>' : '') +
     '</div></main>' +
     pageFoot(site, base, origin);
   return pageHead({
