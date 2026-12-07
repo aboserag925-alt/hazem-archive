@@ -302,9 +302,9 @@ function bioBlock(site, base) {
 
 const BOOK_DIR = '/books/';
 
-// كتب الشيخ: كل كتاب له غلاف وملف PDF داخل مجلد الأرشيف نفسه (books/).
-// وضع books/<slug>.jpg وbooks/<slug>.pdf يكفي لظهور الغلاف وزر التحميل؛
-// وإن غاب أحدهما يظهر مكانه فارغًا بدل رابط مكسور. الغلاف يُقبل jpg أو png أو webp أو svg.
+// كتب الشيخ: كل كتاب قد يكون له غلاف وملف PDF داخل مجلد الموقع نفسه (books/).
+// وضع books/<slug>.pdf يكفي لظهور زر التحميل. الغلاف (jpg/png/webp/svg) يظهر فقط
+// إن وُجد ملفه؛ وإلا يُعرض الكارت نصيًا بلا أي غلاف مصمم.
 function bookList(site) {
   const raw = Array.isArray(site.books) ? site.books : [];
   return raw
@@ -342,10 +342,11 @@ async function loadBooks(site, env, origin) {
 }
 
 function bookCard(book, base) {
+  // بلا غلاف: كارت نصي نظيف فقط (عنوان + صفحات + مؤلف + تحميل).
+  // لا نرسم أي غلاف بديل؛ الغلاف يظهر فقط عندما يُضاف ملف صورة حقيقي.
   const cover = book.hasCover
-    ? '<img src="' + esc(base + '/' + book.cover) + '" alt="غلاف كتاب ' + esc(book.title) + '" loading="lazy" decoding="async" width="600" height="800">'
-    : '<span class="book-blank"><span class="book-blank-title">' + esc(book.title) + '</span>' +
-      '<span class="book-blank-author">' + esc(book.author) + '</span></span>';
+    ? '<span class="book-cover"><img src="' + esc(base + '/' + book.cover) + '" alt="غلاف كتاب ' + esc(book.title) + '" loading="lazy" decoding="async" width="600" height="800"></span>'
+    : '';
   const meta = [
     book.pages ? '<span>' + book.pages + ' صفحة</span>' : '',
     '<span>' + esc(book.author) + '</span>'
@@ -353,8 +354,8 @@ function bookCard(book, base) {
   const action = book.hasPdf
     ? '<a class="btn" href="' + esc(base + '/' + book.pdf) + '" download>تحميل PDF</a>'
     : '<span class="book-soon">ملف PDF يُضاف قريبًا</span>';
-  return '<li class="book">' +
-    '<span class="book-cover">' + cover + '</span>' +
+  return '<li class="book' + (book.hasCover ? '' : ' book-text') + '">' +
+    cover +
     '<div class="book-body">' +
     '<h3>' + esc(book.title) + '</h3>' +
     '<p class="book-meta">' + meta + '</p>' +
@@ -652,7 +653,7 @@ function booksPage({ site, books, base, origin }) {
     '<section class="hero" style="padding-top:18px">' +
     '<p class="eyebrow">مؤلفاته</p>' +
     '<h1>كتب ' + esc(name) + '</h1>' +
-    '<p class="lede">' + esc(books.length ? 'غلاف كل كتاب وعدد صفحاته وملف PDF للتحميل.' : 'تُضاف الكتب هنا فور توفر ملفاتها.') + '</p>' +
+    '<p class="lede">' + esc(books.length ? 'عنوان كل كتاب وعدد صفحاته وملف PDF للتحميل.' : 'تُضاف الكتب هنا فور توفر ملفاتها.') + '</p>' +
     '</section>' +
     booksGrid(books, base) +
     '</div></main>' +

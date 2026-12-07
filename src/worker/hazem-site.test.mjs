@@ -160,7 +160,7 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     const r = await get('/books');
     assert.equal(r.status, 200);
     const html = await r.text();
-    assert.equal((html.match(/class="book"/g) || []).length, 4, 'كل الكتب في الصفحة');
+    assert.equal((html.match(/class="book(?: book-text)?"/g) || []).length, 4, 'كل الكتب في الصفحة');
     for (const book of site.books) {
       assert.ok(html.includes(book.title), 'عنوان: ' + book.title);
       assert.ok(html.includes(book.pages + ' صفحة'), 'عدد الصفحات: ' + book.title);
@@ -197,7 +197,8 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
 
     const missing = envWith({ config: { ...site, books: site.books.map((book) => ({ ...book, cover: 'books/ghost.jpg', pdf: 'books/ghost.pdf' })) } });
     const empty = await (await get('/books', missing)).text();
-    assert.ok(empty.includes('book-blank'), 'مكان الغلاف الفارغ');
+    assert.ok(empty.includes('book-text'), 'كارت نصي عند غياب الغلاف');
+    assert.ok(!empty.includes('book-blank'), 'لا غلاف بديل مصمم');
     assert.ok(empty.includes('ملف PDF يُضاف قريبًا'), 'حالة غياب الملف');
     assert.ok(!empty.includes('ghost.pdf'), 'لا رابط مكسور');
   });
