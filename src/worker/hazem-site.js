@@ -355,6 +355,7 @@ function bookCard(book, base) {
     ? '<a class="btn" href="' + esc(base + '/' + book.pdf) + '" download>تحميل PDF</a>'
     : '<span class="book-soon">ملف PDF يُضاف قريبًا</span>';
   return '<li class="book' + (book.hasCover ? '' : ' book-text') + '">' +
+    (book.hasCover ? '' : '<span class="book-rule" aria-hidden="true"></span>') +
     cover +
     '<div class="book-body">' +
     '<h3>' + esc(book.title) + '</h3>' +
