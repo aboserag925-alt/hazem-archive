@@ -138,7 +138,7 @@ function pageHead({ site, base, origin, title, description, canonical, image, im
   if (noindex === undefined) {
     try { noindex = isPreviewHost(new URL(origin).hostname); } catch { noindex = false; }
   }
-  const siteName = site.siteName || 'أرشيف د/ حازم طه إسماعيل';
+  const siteName = site.siteName || 'الموقع الرسمي للدكتور حازم طه إسماعيل';
   const img = image || (origin + base + '/portrait.jpg');
   return '<!doctype html><html lang="ar" dir="rtl"><head>' +
     '<meta charset="utf-8">' +
@@ -181,10 +181,10 @@ function topbar(site, base, active) {
     '<img src="' + base + '/portrait.jpg" alt="" width="44" height="44" decoding="async" onerror="this.remove()">' +
     '<span class="mono">ح</span>' +
     '</span>' +
-    '<span><b>' + esc(site.name || 'د/ حازم طه إسماعيل') + '</b><small>' + esc(site.tagline || 'أرشيف الحلقات والدروس') + '</small></span>' +
+    '<span><b>' + esc(site.name || 'د/ حازم طه إسماعيل') + '</b><small>' + esc(site.tagline || 'حلقات ودروس وكتب') + '</small></span>' +
     '</a>' +
     '<nav class="nav" aria-label="التنقل">' +
-    link(base + '/#archive', 'الأرشيف', 'archive') +
+    link(base + '/#archive', 'الحلقات', 'archive') +
     link(base + '/#series', 'السلاسل', 'series') +
     link(base + '/books', 'كتب', 'books') +
     link(base + '/about', 'عن الشيخ', 'about') +
@@ -383,9 +383,9 @@ function booksSection(site, books, base) {
 
 function homePage({ site, model, books, base, origin }) {
   const name = site.name || 'د/ حازم طه إسماعيل';
-  const siteName = site.siteName || 'أرشيف د/ حازم طه إسماعيل';
+  const siteName = site.siteName || 'الموقع الرسمي للدكتور حازم طه إسماعيل';
   const description = (site.lede || '').slice(0, 300) ||
-    ('أرشيف حلقات ' + name + ': ' + model.items.length + ' حلقة مع بحث فوري وتصفية بالسنة وسلاسل مرتبة.');
+    ('حلقات ودروس ' + name + ': ' + model.items.length + ' حلقة مع بحث فوري وتصفية بالسنة وسلاسل مرتبة.');
   const canonical = origin + base + '/';
   const years = model.years.map((year) => ({
     value: year,
@@ -441,11 +441,11 @@ function homePage({ site, model, books, base, origin }) {
     topbar(site, base, 'archive') +
     '<main id="main"><div class="wrap">' +
     '<section class="hero">' +
-    '<p class="eyebrow">' + esc(site.tagline || 'أرشيف الحلقات والدروس') + '</p>' +
-    '<h1>' + esc(name) + '</h1>' +
+    '<p class="eyebrow">' + esc(site.tagline || 'حلقات ودروس وكتب') + '</p>' +
+    '<h1>' + esc(site.siteName || name) + '</h1>' +
     '<p class="lede">' + esc(site.lede || '') + '</p>' +
     '<ul class="stats">' +
-    '<li><b>' + model.items.length + '</b><span>حلقة في الأرشيف</span></li>' +
+    '<li><b>' + model.items.length + '</b><span>حلقة في الموقع</span></li>' +
     '<li><b>' + model.years.length + '</b><span>سنوات</span></li>' +
     '<li><b>' + model.seriesList.length + '</b><span>سلسلة مرتبة</span></li>' +
     (books && books.length ? '<li><b>' + books.length + '</b><span>كتب للتحميل</span></li>' : '') +
@@ -455,7 +455,7 @@ function homePage({ site, model, books, base, origin }) {
     seriesSection +
     booksSection(site, books || [], base) +
     '<section id="archive" aria-labelledby="archive-title">' +
-    '<h2 id="archive-title" style="font-family:\'Noto Naskh Arabic\',serif;color:#00296B;font-size:clamp(20px,3vw,26px);margin:34px 0 0">الأرشيف الكامل</h2>' +
+    '<h2 id="archive-title" style="font-family:\'Noto Naskh Arabic\',serif;color:#00296B;font-size:clamp(20px,3vw,26px);margin:34px 0 0">كل الحلقات</h2>' +
     '<div class="toolbar">' +
     '<div class="search">' +
     '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
@@ -473,7 +473,7 @@ function homePage({ site, model, books, base, origin }) {
     pageFoot(site, base, origin);
   return pageHead({
     site, base, origin,
-    title: siteName + ' — ' + (site.tagline || 'أرشيف الحلقات'),
+    title: siteName + ' — ' + (site.tagline || 'الموقع الرسمي'),
     description,
     canonical,
     image: origin + base + '/portrait.jpg',
@@ -487,7 +487,7 @@ function lessonDescription(site, item) {
   const name = site.name || 'د/ حازم طه إسماعيل';
   const date = arDate(item.d);
   const series = item.series ? ' من سلسلة «' + item.series.name + '»' : '';
-  return 'حلقة «' + item.t + '»' + series + ' — من أرشيف ' + name + (date ? '، نُشرت في ' + date : '') + '.';
+  return 'حلقة «' + item.t + '»' + series + ' — من موقع ' + name + (date ? '، نُشرت في ' + date : '') + '.';
 }
 
 function lessonPage({ site, model, item, base, origin }) {
@@ -530,7 +530,7 @@ function lessonPage({ site, model, item, base, origin }) {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'الأرشيف', item: origin + base + '/' },
+          { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: origin + base + '/' },
           ...(item.series ? [{ '@type': 'ListItem', position: 2, name: item.series.name, item: origin + base + '/series/' + item.series.slug }] : []),
           { '@type': 'ListItem', position: item.series ? 3 : 2, name: item.t, item: canonical }
         ]
@@ -540,7 +540,7 @@ function lessonPage({ site, model, item, base, origin }) {
   const body =
     topbar(site, base, 'archive') +
     '<main id="main"><div class="wrap">' +
-    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الأرشيف</a><span>/</span>' +
+    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الرئيسية</a><span>/</span>' +
     (item.series ? '<a href="' + base + '/series/' + item.series.slug + '">' + esc(item.series.name) + '</a><span>/</span>' : '') +
     '<span>الحلقة</span></nav>' +
     '<article class="lesson">' +
@@ -554,7 +554,7 @@ function lessonPage({ site, model, item, base, origin }) {
     (item.src ? '<a class="btn" href="' + esc(item.src) + '" target="_blank" rel="noopener nofollow">المصدر الأصلي</a>' : '') +
     '<a class="btn ghost" href="' + base + '/">كل الحلقات</a>' +
     '</div>' +
-    '<p class="note">الفيديو يُعرض من مصدره الأصلي، والحقوق محفوظة لصاحبه. هذه الصفحة جزء من أرشيف ' + esc(name) + '.</p>' +
+    '<p class="note">الفيديو يُعرض من مصدره الأصلي، والحقوق محفوظة لصاحبه. هذه الصفحة جزء من موقع ' + esc(name) + '.</p>' +
     (relatedHtml) +
     '</article></div></main>' +
     pageFoot(site, base, origin);
@@ -575,7 +575,7 @@ function seriesPage({ site, model, entry, base, origin }) {
   const canonical = origin + base + '/series/' + entry.slug;
   const years = [...new Set(entry.items.map((item) => item.year).filter(Boolean))].sort();
   const span = years.length > 1 ? ' بين ' + years[0] + ' و' + years[years.length - 1] : (years.length === 1 ? ' في ' + years[0] : '');
-  const description = 'سلسلة «' + entry.name + '» من أرشيف ' + name + ': ' + entry.count + ' حلقة' + span + '.';
+  const description = 'سلسلة «' + entry.name + '» من موقع ' + name + ': ' + entry.count + ' حلقة' + span + '.';
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -595,7 +595,7 @@ function seriesPage({ site, model, entry, base, origin }) {
   const body =
     topbar(site, base, 'series') +
     '<main id="main"><div class="wrap">' +
-    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الأرشيف</a><span>/</span><span>السلاسل</span></nav>' +
+    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الرئيسية</a><span>/</span><span>السلاسل</span></nav>' +
     '<section class="hero" style="padding-top:18px">' +
     '<p class="eyebrow">سلسلة</p>' +
     '<h1>' + esc(entry.name) + '</h1>' +
@@ -648,7 +648,7 @@ function booksPage({ site, books, base, origin }) {
   const body =
     topbar(site, base, 'books') +
     '<main id="main"><div class="wrap">' +
-    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الأرشيف</a><span>/</span><span>الكتب</span></nav>' +
+    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الرئيسية</a><span>/</span><span>الكتب</span></nav>' +
     '<section class="hero" style="padding-top:18px">' +
     '<p class="eyebrow">مؤلفاته</p>' +
     '<h1>كتب ' + esc(name) + '</h1>' +
@@ -679,7 +679,7 @@ function aboutPage({ site, model, base, origin }) {
     ['أنشطته الدعوية', 'activities']
   ];
   const canonical = origin + base + '/about';
-  const description = 'صفحة التعريف بـ' + name + ': نبذة عنه ومشايخه ومؤلفاته وأنشطته، ضمن أرشيف حلقاته.';
+  const description = 'صفحة التعريف بـ' + name + ': نبذة عنه ومشايخه ومؤلفاته وأنشطته، ضمن موقع حلقاته.';
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',
@@ -699,7 +699,7 @@ function aboutPage({ site, model, base, origin }) {
     '<div class="about-head">' +
     '<span class="avatar" aria-hidden="true"><img src="' + base + '/portrait.jpg" alt="" width="96" height="96" onerror="this.remove()"></span>' +
     '<div><h1>' + esc(name) + '</h1><p>' + esc(site.tagline || '') + '</p>' +
-    '<p class="about-cta"><a class="btn ghost" href="' + base + '/">تصفح الأرشيف (' + model.items.length + ' حلقة)</a></p></div>' +
+    '<p class="about-cta"><a class="btn ghost" href="' + base + '/">تصفح كل الحلقات (' + model.items.length + ' حلقة)</a></p></div>' +
     '</div>' +
     (() => {
       const filled = sections
@@ -733,8 +733,8 @@ function notFoundPage({ site, base, origin }) {
     topbar(site, base, 'archive') +
     '<main id="main"><div class="wrap">' +
     '<section class="hero"><p class="eyebrow">404</p><h1>الصفحة غير موجودة</h1>' +
-    '<p class="lede">هذا الرابط لا يطابق حلقة في أرشيف ' + esc(name) + '.</p>' +
-    '<div class="actions" style="margin-top:20px"><a class="btn" href="' + base + '/">الأرشيف الكامل</a></div></section>' +
+    '<p class="lede">هذا الرابط لا يطابق حلقة في موقع ' + esc(name) + '.</p>' +
+    '<div class="actions" style="margin-top:20px"><a class="btn" href="' + base + '/">كل الحلقات</a></div></section>' +
     '</div></main>' +
     pageFoot(site, base, origin);
   return pageHead({
