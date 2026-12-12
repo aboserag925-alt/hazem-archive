@@ -193,3 +193,5 @@ footer .fine{font-size:12px; color:var(--muted)}
   .book-meta{flex-direction:column; gap:2px}
   .book-meta .dot{display:none}
 }
+
+.source-channel{display:block;font-size:.82rem;color:#64748b;margin-top:.25rem}

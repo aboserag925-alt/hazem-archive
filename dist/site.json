@@ -9,6 +9,13 @@
     "url": "https://daliel.net/categories/66"
   },
   "bio": {
+    "translation": [
+      "د/ حازم بن طه بن إسماعيل، باحث متخصص في الفرق والمذاهب، وعضو الجمعية العلمية السعودية لعلوم العقيدة والأديان والفرق والمذاهب، التابعة للجامعة الإسلامية بالمدينة المنورة.",
+      "حاصل على ليسانس الشريعة والقانون من جامعة الأزهر الشريف، ودبلوم الشريعة الإسلامية ودبلوم العلوم الإدارية من كلية الحقوق بجامعة طنطا، وماجستير في عقائد الشيعة، ودكتوراه في الحقوق بامتياز مع مرتبة الشرف الأولى من كلية الحقوق بجامعة طنطا.",
+      "عمل محاميًا بالإدارة القانونية لمشيخة الأزهر الشريف، وقدّم برامج وحلقات في عدد من القنوات الفضائية الإسلامية، وله مناظرات وحوارات مسجلة في نقد عقائد الشيعة الإمامية.",
+      "من مؤلفاته «وقفات عقلية مع الاثني عشرية»، و«هولاكو: مخلص الشيعة الموعود»، و«النبي في عيون الشيعة»، و«غادة المدائن: أسطورة شهربانو»، وتُنشر حلقاته على قناته في يوتيوب."
+    ],
+    "translationSource": "المصدر: نبذة المؤلف في كتبه، وسيرته بقلمه.",
     "intro": [],
     "teachers": [],
     "works": [],
@@ -21,7 +28,8 @@
       "pages": 284,
       "author": "د/ حازم طه إسماعيل",
       "pdf": "https://github.com/aboserag925-alt/hazem-archive/releases/download/books-v1/nabi-fi-oyoun-alshia-searchable.pdf",
-      "index": "books/al-nabi-fi-uyun-al-shia-index.json"
+      "index": "books/al-nabi-fi-uyun-al-shia-index.json",
+      "cover": "books/al-nabi-fi-uyun-al-shia.jpg"
     },
     {
       "slug": "waqafat-aqliyya-maa-al-ithna-ashariyya",
@@ -29,7 +37,8 @@
       "pages": 484,
       "author": "د/ حازم طه إسماعيل",
       "pdf": "https://github.com/aboserag925-alt/hazem-archive/releases/download/books-v1/waqafat-aqliya-searchable.pdf",
-      "index": "books/waqafat-aqliyya-maa-al-ithna-ashariyya-index.json"
+      "index": "books/waqafat-aqliyya-maa-al-ithna-ashariyya-index.json",
+      "cover": "books/waqafat-aqliyya-maa-al-ithna-ashariyya.jpg"
     },
     {
       "slug": "ghadat-al-madain",
@@ -37,7 +46,8 @@
       "pages": 279,
       "author": "د/ حازم طه إسماعيل",
       "pdf": "https://github.com/aboserag925-alt/hazem-archive/releases/download/books-v1/ghada-al-madain-searchable.pdf",
-      "index": "books/ghadat-al-madain-index.json"
+      "index": "books/ghadat-al-madain-index.json",
+      "cover": "books/ghadat-al-madain.jpg"
     },
     {
       "slug": "huwa-laku",
@@ -45,7 +55,8 @@
       "pages": 270,
       "author": "د/ حازم طه إسماعيل",
       "pdf": "https://github.com/aboserag925-alt/hazem-archive/releases/download/books-v1/holaku-searchable.pdf",
-      "index": "books/huwa-laku-index.json"
+      "index": "books/huwa-laku-index.json",
+      "cover": "books/huwa-laku.jpg"
     }
   ]
 }

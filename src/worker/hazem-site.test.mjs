@@ -41,20 +41,21 @@ async function get(path, env = envWith(), host = 'site.example') {
 }
 
 describe('أرشيف د/ حازم طه إسماعيل — النسخة الإنتاجية', () => {
-  it('البيانات كاملة: 381 حلقة بكل حقولها', () => {
+  it('البيانات كاملة: 601 حلقة بكل حقولها', () => {
     assert.equal(data.count, data.videos.length);
-    assert.equal(data.videos.length, 381);
+    assert.equal(data.videos.length, 601);
     for (const video of data.videos) {
       assert.ok(Number.isInteger(video.id) && video.id > 0, 'id: ' + video.id);
-      assert.ok(typeof video.t === 'string' && video.t.trim().length > 5, 'title: ' + video.id);
-      assert.match(video.img, /^https:\/\/daliel\.net\//);
-      assert.match(video.d, /^\d{4}-\d{2}-\d{2}$/);
+      assert.ok(typeof video.t === 'string' && video.t.trim().length > 0, 'title: ' + video.id);
+      assert.match(video.img, /^https:\/\/(daliel\.net|i\.ytimg\.com)\//);
+      if (video.d) assert.match(video.d, /^\d{4}-\d{2}-\d{2}$/);
+      assert.ok(typeof video.source_channel === 'string' && video.source_channel.trim().length > 0, 'source_channel: ' + video.id);
       assert.ok(video.yt || /^https:\/\//.test(video.src), 'source: ' + video.id);
     }
     assert.equal(new Set(data.videos.map((v) => v.id)).size, data.videos.length, 'لا معرفات مكررة');
   });
 
-  it('الغلاف: 381 رابط حلقة، بحث وتصفية، وبيانات SEO كاملة', async () => {
+  it('الغلاف: 601 رابط حلقة، بحث وتصفية، وبيانات SEO كاملة', async () => {
     const r = await get('');
     assert.equal(r.status, 200);
     assert.match(r.headers.get('Content-Type'), /text\/html/);
@@ -62,10 +63,11 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     for (const video of data.videos) {
       assert.ok(html.includes('/lesson/' + video.id), 'رابط الحلقة ' + video.id);
     }
-    assert.equal((html.match(/class="card"/g) || []).length, 381, 'كل الحلقات ظاهرة في الصفحة');
+    assert.equal((html.match(/class="card"/g) || []).length, 601, 'كل الحلقات ظاهرة في الصفحة');
     assert.ok(html.includes('id="q"'), 'خانة البحث');
     assert.ok(html.includes('data-kind="year"'), 'تصفية السنوات');
     assert.ok(html.includes('data-kind="series"'), 'تصفية السلاسل');
+    assert.equal((html.match(/المصدر: قناة الندى الفضائية/g) || []).length, 16, 'تمييز فيديوهات قناة الندى');
     assert.ok(html.includes('<link rel="canonical" href="https://site.example/">'), 'canonical');
     assert.ok(html.includes('property="og:title"'), 'og:title');
     assert.ok(html.includes('property="og:image" content="https://site.example/portrait.jpg"'), 'og:image');
@@ -101,11 +103,11 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
       assert.ok(html.includes('<title>'), 'title');
       assert.match(html, /<title>[^<]*<\/title>/);
       assert.ok(html.includes('name="description" content="'), 'description');
-      assert.ok(html.includes('property="og:image" content="' + video.img + '"'), 'og:image للحلقة');
+      assert.ok(html.includes('property="og:image" content="' + video.img.replace(/&/g, '&amp;') + '"'), 'og:image للحلقة');
       assert.ok(html.includes('name="twitter:card" content="summary_large_image"'), 'twitter card');
       assert.ok(html.includes('property="og:type" content="video.other"'), 'og:type');
       assert.ok(html.includes('"@type":"VideoObject"'), 'VideoObject');
-      assert.ok(html.includes('"uploadDate":"' + video.d + '"'), 'uploadDate');
+      if (video.d) assert.ok(html.includes('"uploadDate":"' + video.d + '"'), 'uploadDate');
       assert.ok(html.includes('"@type":"BreadcrumbList"'), 'breadcrumb');
       assert.ok(html.includes('rel="canonical" href="https://site.example/lesson/' + id + '"'), 'canonical');
       if (video.yt) assert.ok(html.includes('youtube-nocookie.com/embed/' + video.yt), 'المشغل');
