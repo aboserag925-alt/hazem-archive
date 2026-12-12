@@ -22,6 +22,7 @@ export const HAZEM_BASE = '/hazem';
 const DATA_ASSET = '/hazem/archive.json';
 const SITE_ASSET = '/hazem/site.json';
 const ARTICLES_ASSET = '/hazem/articles.json';
+const DALIEL_ASSET = '/hazem/daliel.json';
 const ARTICLES_IMG_DIR = '/articles-img/';
 const PORTRAIT_ASSET = '/hazem/portrait.jpg';
 const ICON_ASSET = '/hazem/icon-192.png';
@@ -100,6 +101,15 @@ async function loadSite(env, origin) {
 }
 
 // مقالات الجريدة: ملف منفصل حتى لا يُحمَّل مع كل صفحة.
+async function loadDaliel(env, origin) {
+  const res = await readAsset(env, origin, DALIEL_ASSET);
+  if (!res) return { items: [] };
+  let doc = null;
+  try { doc = await res.json(); } catch { return { items: [] }; }
+  if (!doc || !Array.isArray(doc.items)) return { items: [] };
+  return doc;
+}
+
 async function loadArticles(env, origin) {
   const res = await readAsset(env, origin, ARTICLES_ASSET);
   if (!res) return { items: [] };
@@ -300,6 +310,55 @@ const FILTER_SCRIPT = `
   var params = new URLSearchParams(location.search);
   var initial = params.get('q');
   if (initial && input) { input.value = initial; state.query = norm(initial); apply(); }
+})();
+`;
+
+const DALIEL_SCRIPT = `
+(function(){
+  var table = document.getElementById('daliel-table');
+  if (!table) return;
+  var rows = [].slice.call(table.querySelectorAll('tbody tr'));
+  var input = document.getElementById('dq');
+  var select = document.getElementById('ds');
+  var count = document.getElementById('dcount');
+  var empty = document.getElementById('dempty');
+  var state = { section: 'all', query: '' };
+  function norm(value){
+    return String(value || '')
+      .replace(/[\\u064B-\\u0652\\u0670\\u0640]/g, '')
+      .replace(/[\\u0623\\u0625\\u0622\\u0671]/g, '\\u0627').replace(/\\u0649/g, '\\u064A')
+      .replace(/\\u0624/g, '\\u0648').replace(/\\u0626/g, '\\u064A').replace(/\\u0629/g, '\\u0647')
+      .replace(/[^\\u0621-\\u064Aa-zA-Z0-9 ]/g, ' ')
+      .replace(/\\s+/g, ' ').trim().toLowerCase();
+  }
+  var totalLinks = 0;
+  for (var r = 0; r < rows.length; r++) {
+    var cell = rows[r].querySelector('.dt');
+    rows[r].dataset.t = norm(cell ? cell.textContent : '');
+    totalLinks += rows[r].querySelectorAll('.dt a').length;
+  }
+  function apply(){
+    var terms = state.query ? state.query.split(' ').filter(Boolean) : [];
+    var shown = 0, shownLinks = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var sections = (row.dataset.s || '').split('|');
+      var ok = state.section === 'all' || sections.indexOf(state.section) !== -1;
+      if (ok && terms.length) {
+        var hay = row.dataset.t || '';
+        for (var j = 0; j < terms.length; j++) { if (hay.indexOf(terms[j]) === -1) { ok = false; break; } }
+      }
+      row.hidden = !ok;
+      if (ok) { shown++; shownLinks += row.querySelectorAll('.dt a').length; }
+    }
+    if (count) count.textContent = shown
+      ? ('يعرض ' + shown + ' من ' + rows.length + ' عنوانًا · ' + shownLinks + ' من ' + totalLinks + ' رابطًا')
+      : '';
+    if (empty) empty.hidden = shown !== 0;
+  }
+  if (input) input.addEventListener('input', function(){ state.query = norm(input.value); apply(); });
+  if (select) select.addEventListener('change', function(){ state.section = select.value; apply(); });
+  apply();
 })();
 `;
 
@@ -794,14 +853,17 @@ function aboutPage({ site, model, base, origin }) {
 
 function articleCard(article, base) {
   const paper = article.paper || 'هوت بلدي';
-  const issue = article.issue ? 'العدد ' + article.issue : 'العدد غير مقروء في الصورة';
+  const issue = article.issue
+    ? 'العدد ' + article.issue + (article.issueCertain === false ? ' (غير مؤكد)' : '')
+    : 'العدد غير مقروء في الصورة';
+  const dateText = (article.date || '') + (article.dateCertain === false ? ' (غير مؤكد)' : '');
   const view = base + '/' + article.image;
   const full = base + '/' + (article.imageFull || article.image);
   const dims = article.w && article.h ? ' width="' + article.w + '" height="' + article.h + '"' : '';
   return '<article class="paper" id="' + esc(article.slug) + '">' +
     '<header class="paper-head">' +
     '<h2>' + esc(article.title) + '</h2>' +
-    '<p class="paper-meta"><span>جريدة ' + esc(paper) + '</span><span class="dot">·</span><span>' + esc(issue) + '</span><span class="dot">·</span><span>' + esc(article.date || '') + '</span></p>' +
+    '<p class="paper-meta"><span>جريدة ' + esc(paper) + '</span><span class="dot">·</span><span>' + esc(issue) + '</span><span class="dot">·</span><span>' + esc(dateText) + '</span></p>' +
     (article.column ? '<p class="paper-col">عمود: ' + esc(article.column) + '</p>' : '') +
     '</header>' +
     '<figure class="paper-fig">' +
@@ -818,13 +880,66 @@ function articleCard(article, base) {
     '</article>';
 }
 
-function articlesPage({ site, articles, base, origin }) {
+function dalielSection(daliel, base) {
+  const items = (daliel && Array.isArray(daliel.items) ? daliel.items : [])
+    .filter((item) => item && item.title && item.url);
+  if (!items.length) return '';
+  // الأحدث أولًا لو فيه تواريخ ISO؛ غير كده نسيب ترتيب الملف زي ما هو.
+  if (items.every((item) => /^\d{4}-\d{2}-\d{2}$/.test(String(item.date_iso || '')))) {
+    items.sort((a, b) => String(b.date_iso).localeCompare(String(a.date_iso)));
+  }
+  const sections = [];
+  for (const item of items) {
+    const name = item.section || 'غير مصنّف';
+    if (!sections.includes(name)) sections.push(name);
+  }
+  const links = items.reduce((sum, item) => sum + 1 + (Array.isArray(item.dup) ? item.dup.length : 0), 0);
+  const options = ['<option value="all">كل الأقسام</option>']
+    .concat(sections.map((name) => '<option value="' + esc(name) + '">' + esc(name) + '</option>'))
+    .join('');
+  const rows = items.map((item) => {
+    const section = item.section || 'غير مصنّف';
+    const dups = Array.isArray(item.dup) ? item.dup.filter((dup) => dup && dup.url) : [];
+    const group = [section].concat(dups.map((dup) => dup.section || 'غير مصنّف'));
+    return '<tr data-s="' + esc(group.join('|')) + '">' +
+      '<td class="dt"><a href="' + esc(item.url) + '" target="_blank" rel="noopener">' + esc(item.title) + '</a>' +
+      (item.note ? '<span class="dnote">' + esc(item.note) + '</span>' : '') +
+      (dups.length
+        ? '<details class="dup"><summary>نفس المقال منشور كمان (' + dups.length + ')</summary><ul>' +
+          dups.map((dup) => '<li><a href="' + esc(dup.url) + '" target="_blank" rel="noopener">' + esc(dup.title) + '</a>' +
+            (dup.section ? '<span class="dsec">' + esc(dup.section) + '</span>' : '') + '</li>').join('') +
+          '</ul></details>'
+        : '') +
+      '</td>' +
+      '<td class="ds">' + esc(section) + '</td>' +
+      '<td class="dd">' + esc(item.date || '') + '</td></tr>';
+  }).join('');
+  return '<section class="articles-sec" id="daliel">' +
+    '<h2>مقالات على موقع «دليل»</h2>' +
+    '<p class="sec-lede">فهرس مقالاته على موقع «دليل»: ' + items.length + ' عنوانًا و' + links + ' رابطًا، الأحدث أولًا. كل عنوان يفتح المقال على الموقع الأصلي في نافذة جديدة، ومن غير نسخ لنص المقال.</p>' +
+    '<div class="daliel-tools">' +
+    '<div class="search">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+    '<input id="dq" type="search" inputmode="search" placeholder="ابحث في عنوان المقال…" autocomplete="off" aria-label="بحث في عنوان المقال">' +
+    '</div>' +
+    '<div class="row"><label class="label" for="ds">القسم</label><select id="ds" class="select">' + options + '</select></div>' +
+    '</div>' +
+    '<table class="daliel-table" id="daliel-table"><thead><tr><th>العنوان</th><th>القسم</th><th>التاريخ</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table>' +
+    '<p class="count" id="dcount"></p>' +
+    '<p class="empty" id="dempty" hidden>لا نتائج مطابقة.</p>' +
+    '<script>' + DALIEL_SCRIPT + '</script>' +
+    '</section>';
+}
+
+function articlesPage({ site, articles, daliel, base, origin }) {
   const name = site.name || 'د/ حازم طه إسماعيل';
   const items = (articles.items || []).slice();
+  const dalielHtml = dalielSection(daliel, base);
   const canonical = origin + base + '/articles';
   const description = items.length
-    ? 'مقالات ' + name + ' في الصحافة: ' + items.map((item) => '«' + item.title + '»').join('، ') + '.'
-    : 'مقالات ' + name + ' في الصحافة.';
+    ? 'مقالات ' + name + ': مقالات صحفية من «دفتر أحوال الروافض» بجريدة «هوت بلدي»، وفهرس مقالاته على موقع «دليل».'
+    : 'مقالات ' + name + ' في الصحافة وعلى موقع «دليل».';
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -847,21 +962,32 @@ function articlesPage({ site, articles, base, origin }) {
         '<li><a href="#' + esc(item.slug) + '">' + esc(item.title) + '</a>' +
         '<span>' + esc(item.date || '') + '</span></li>').join('') + '</ul>'
     : '';
+  const tabs = (items.length || dalielHtml)
+    ? '<div class="articles-tabs">' +
+      (items.length ? '<a href="#press">مقالات صحفية</a>' : '') +
+      (dalielHtml ? '<a href="#daliel">مقالات على «دليل»</a>' : '') +
+      '</div>'
+    : '';
   const body =
     topbar(site, base, 'articles') +
     '<main id="main"><div class="wrap articles">' +
     '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الرئيسية</a><span>/</span><span>مقالات</span></nav>' +
     '<section class="hero" style="padding-top:18px">' +
-    '<p class="eyebrow">في الصحافة</p>' +
+    '<p class="eyebrow">في الصحافة وعلى الشبكة</p>' +
     '<h1>مقالات ' + esc(name) + '</h1>' +
     '<p class="lede">' + esc(items.length
-      ? 'مقالات نُشرت في جريدة «هوت بلدي» في عمود «دفتر أحوال الروافض». تحت كل صورة نص المقال مستخرجًا منها، مع تصحيح الأخطاء الظاهرة في الطباعة.'
-      : 'تُضاف المقالات هنا فور توفر صورها.') + '</p>' +
+      ? 'مقالات نُشرت في جريدة «هوت بلدي» في عمود «دفتر أحوال الروافض»: تحت كل صورة نص المقال مستخرجًا منها، مع تصحيح الأخطاء الظاهرة في الطباعة. وتحتها فهرس مقالاته على موقع «دليل».'
+      : 'فهرس مقالاته على موقع «دليل».') + '</p>' +
+    tabs +
     '</section>' +
-    index +
     (items.length
-      ? items.map((item) => articleCard(item, base)).join('')
-      : '<p class="empty">لا توجد مقالات منشورة بعد.</p>') +
+      ? '<section class="articles-sec" id="press"><h2>مقالات صحفية</h2>' +
+        '<p class="sec-lede">جريدة «هوت بلدي» — عمود «دفتر أحوال الروافض».</p>' +
+        index +
+        items.map((item) => articleCard(item, base)).join('') +
+        '</section>'
+      : '<p class="empty">لا توجد مقالات صحفية منشورة بعد.</p>') +
+    dalielHtml +
     '</div></main>' +
     pageFoot(site, base, origin);
   return pageHead({
@@ -982,8 +1108,11 @@ export async function hazemRoute(request, env, securityHeaders) {
     return new Response(request.method === 'HEAD' ? null : booksPage({ ...ctx, books }), { status: 200, headers: html });
   }
   if (path === '/articles' || path === '/articles/') {
-    const articles = await loadArticles(env, url.origin);
-    return new Response(request.method === 'HEAD' ? null : articlesPage({ ...ctx, articles }), { status: 200, headers: html });
+    const [articles, daliel] = await Promise.all([
+      loadArticles(env, url.origin),
+      loadDaliel(env, url.origin)
+    ]);
+    return new Response(request.method === 'HEAD' ? null : articlesPage({ ...ctx, articles, daliel }), { status: 200, headers: html });
   }
   if (path === '/about' || path === '/about/') {
     return new Response(request.method === 'HEAD' ? null : aboutPage(ctx), { status: 200, headers: html });

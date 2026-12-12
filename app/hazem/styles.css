@@ -223,3 +223,40 @@ footer .fine{font-size:12px; color:var(--muted)}
   .paper-index a{font-size:15.5px; line-height:1.6}
   .paper-index span{font-size:12px}
 }
+
+/* ---------- قسمان في صفحة المقالات: الصحفي + فهرس «دليل» ---------- */
+.articles-tabs{display:flex; gap:8px; flex-wrap:wrap; margin:16px 0 0}
+.articles-tabs a{border:1px solid var(--line-2); border-radius:999px; padding:6px 14px; font-size:13px; color:var(--navy); text-decoration:none; background:var(--card)}
+.articles-tabs a:hover{border-color:var(--gold); box-shadow:inset 0 -2px 0 var(--gold)}
+.articles-sec{margin:34px 0 0}
+.articles-sec>h2{font-family:'Noto Naskh Arabic',serif; font-size:clamp(19px,2.6vw,24px); color:var(--navy); margin:0 0 4px}
+.sec-lede{color:var(--muted); font-size:14px; margin:0}
+.daliel-tools{display:grid; gap:10px; margin:16px 0 0}
+.daliel-tools .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.select{appearance:none; border:1px solid var(--line-2); background:var(--card); color:var(--navy); border-radius:12px; padding:9px 12px; font-family:inherit; font-size:14px; max-width:100%}
+.select:focus{outline:none; border-color:var(--navy); box-shadow:0 0 0 3px rgba(0,41,107,.14)}
+.daliel-table{width:100%; border-collapse:collapse; margin:14px 0 0; font-size:14.5px}
+.daliel-table th{text-align:start; font-size:12.5px; font-weight:600; color:var(--muted); padding:8px 10px; border-bottom:1px solid var(--line-2); white-space:nowrap}
+.daliel-table td{padding:10px; border-bottom:1px dotted rgba(0,41,107,.14); vertical-align:top}
+.daliel-table tbody tr:hover{background:var(--tint)}
+.daliel-table .dt a{color:var(--navy); text-decoration:none; font-family:'Noto Naskh Arabic',serif; font-size:15.5px; line-height:1.7}
+.daliel-table .dt a:hover{text-decoration:underline; text-decoration-color:var(--gold)}
+.daliel-table .dt a::after{content:'↗'; font-size:11px; margin-inline-start:5px; color:var(--gold)}
+.daliel-table .ds{color:var(--navy-2); font-size:13px; line-height:1.6; max-width:190px}
+.daliel-table .dd{color:var(--muted); font-size:13px; white-space:nowrap; width:1%}
+.daliel-table .dnote{display:block; margin-top:5px; font-size:12.5px; color:var(--muted)}
+.daliel-table .dup{margin-top:6px; font-size:12.5px; color:var(--navy-2)}
+.daliel-table .dup summary{cursor:pointer; color:var(--navy-2); display:inline-block; padding:2px 0}
+.daliel-table .dup summary:hover{color:var(--navy); text-decoration:underline; text-decoration-color:var(--gold)}
+.daliel-table .dup ul{margin:6px 0 0; padding-inline-start:16px; display:grid; gap:5px}
+.daliel-table .dup a{color:var(--navy); text-decoration:none}
+.daliel-table .dup a:hover{text-decoration:underline; text-decoration-color:var(--gold)}
+.daliel-table .dup .dsec{color:var(--muted); margin-inline-start:7px; font-size:12px}
+@media(max-width:640px){
+  .daliel-table thead{display:none}
+  .daliel-table tbody tr{display:block; padding:11px 2px; border-bottom:1px solid var(--line-2)}
+  .daliel-table td{display:block; border:0; padding:0}
+  .daliel-table .dt a{font-size:15.5px}
+  .daliel-table .ds,.daliel-table .dd{display:inline-block; margin-top:5px; font-size:12.5px}
+  .daliel-table .ds::after{content:'·'; margin:0 7px; color:var(--muted)}
+}

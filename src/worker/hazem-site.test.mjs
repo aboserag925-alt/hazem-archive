@@ -9,7 +9,7 @@ const site = JSON.parse(fs.readFileSync(new URL('../../app/hazem/site.json', imp
 const sample = data.videos[0];
 const ASSET_ROOT = new URL('../../app/', import.meta.url);
 
-function envWith({ archive = data, config = site, hosts = '' } = {}) {
+function envWith({ archive = data, config = site, hosts = '', daliel = null } = {}) {
   return {
     HAZEM_HOSTS: hosts,
     ASSETS: {
@@ -20,6 +20,9 @@ function envWith({ archive = data, config = site, hosts = '' } = {}) {
         }
         if (path === '/hazem/site.json') {
           return new Response(JSON.stringify(config), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (path === '/hazem/daliel.json' && daliel) {
+          return new Response(JSON.stringify(daliel), { status: 200, headers: { 'Content-Type': 'application/json' } });
         }
         try {
           const file = fs.readFileSync(new URL('.' + path, ASSET_ROOT));
@@ -265,6 +268,9 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
       assert.ok(html.includes('href="/articles-img/' + item.slug + '-full.jpg"'), 'الحجم الكامل: ' + item.slug);
       if (item.issue) assert.ok(html.includes('العدد ' + esc(item.issue)), 'رقم العدد: ' + item.slug);
       assert.ok(html.includes(esc(item.date)), 'التاريخ: ' + item.slug);
+      if (item.dateCertain === false || item.issueCertain === false) {
+        assert.ok(html.includes('(غير مؤكد)'), 'علامة الشك جنب الرقم: ' + item.slug);
+      }
       for (const paragraph of item.body) {
         assert.ok(html.includes(esc(paragraph)), 'نص المقال: ' + item.slug);
       }
@@ -274,6 +280,37 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     assert.equal(img.status, 200, 'صورة المقال تُخدم');
     const sitemap = await (await get('/sitemap.xml')).text();
     assert.ok(sitemap.includes('<loc>https://site.example/articles</loc>'), 'المقالات في خريطة الموقع');
+  });
+
+
+  it('فهرس «دليل»: قسم ثانٍ بجدول ولينكات خارجية وبحث وفلترة', async () => {
+    const daliel = {
+      source: 'دليل',
+      items: [
+        { title: 'مقال أول', section: 'مقالات', date: '2019-05-01', url: 'https://daliel.net/a/1',
+          note: 'على الصفحة: «تعليق د/ حازم طه»',
+          dup: [{ title: 'مقال أول (نسخة تانية)', section: 'حوارات', url: 'https://daliel.net/a/1b' }] },
+        { title: 'مقال ثانٍ', section: 'حوارات', date: '2020-01-02', url: 'https://daliel.net/a/2' }
+      ]
+    };
+    const html = await (await get('/articles', envWith({ daliel }))).text();
+    assert.ok(html.includes('id="daliel"'), 'قسم دليل');
+    assert.ok(html.includes('مقالات على موقع «دليل»'), 'عنوان القسم');
+    assert.equal((html.match(/<tr data-s=/g) || []).length, 2, 'صفّان في الجدول');
+    assert.ok(html.includes('href="https://daliel.net/a/1" target="_blank" rel="noopener"'), 'لينك خارجي في تاب جديد');
+    assert.ok(html.includes('id="dq"'), 'مربع البحث بالعنوان');
+    assert.ok(html.includes('id="ds"') && html.includes('<option value="all">'), 'قائمة الأقسام');
+    assert.ok(html.includes('<option value="حوارات">'), 'اسم القسم زي ما هو في الملف');
+    assert.ok(html.includes('<details class="dup">'), 'تجميع المكرر تحت عنوان قابل للفتح');
+    assert.ok(html.includes('href="https://daliel.net/a/1b" target="_blank" rel="noopener"'), 'لينك النسخة التانية');
+    assert.ok(html.includes('class="dnote"'), 'ملاحظة الصفحة تحت العنوان');
+    assert.ok(html.includes('data-s="مقالات|حوارات"'), 'الصف بيتفلتر بقسمين');
+    assert.ok(html.includes('id="dcount"') && html.includes('id="dempty"'), 'عدّاد وحالة فراغ');
+    assert.ok(html.includes('href="#daliel"'), 'رابط القسم في أعلى الصفحة');
+
+    const empty = await (await get('/articles', envWith({ daliel: { items: [] } }))).text();
+    assert.ok(!empty.includes('id="daliel"'), 'القسم ما يظهرش من غير بيانات');
+    assert.ok(empty.includes('id="press"'), 'القسم الصحفي ظاهر');
   });
 
   it('المسار غير الموجود يرجع 404 عربية', async () => {
