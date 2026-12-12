@@ -143,9 +143,14 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     assert.ok(text.includes('Sitemap: https://site.example/sitemap.xml'));
   });
 
-  it('عن الشيخ: مكان النبذة جاهز ويتحول لنص حقيقي عند إضافته', async () => {
+  it('عن الشيخ: ترجمة الدكتور تظهر بسطر مصدرها، والمكان الجاهز يظهر حين تفرغ النبذة', async () => {
     const html = await (await get('/about')).text();
-    assert.ok(html.includes('مكان مخصص'));
+    assert.ok(html.includes('ترجمة الدكتور'), 'عنوان القسم');
+    assert.ok(html.includes(site.bio.translation[0]), 'نص الترجمة');
+    assert.ok(html.includes('المصدر: نبذة المؤلف في كتبه، وسيرته بقلمه.'), 'سطر المصدر');
+    assert.ok(html.includes('<p class="fine">المصدر:'), 'سطر المصدر صغير');
+    const empty = envWith({ config: { ...site, bio: {} } });
+    assert.ok((await (await get('/about', empty)).text()).includes('مكان مخصص'), 'المكان الجاهز عند الفراغ');
     assert.ok(html.includes('"@type":"ProfilePage"'));
     assert.ok(html.includes('https://www.youtube.com/@drhazemtaha79'), 'رابط القناة');
     const filled = envWith({ config: { ...site, bio: { intro: ['نص تجريبي'], teachers: [], works: [], activities: [] } } });

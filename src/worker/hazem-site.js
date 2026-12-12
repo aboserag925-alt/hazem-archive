@@ -721,6 +721,7 @@ function aboutPage({ site, model, base, origin }) {
   const name = site.name || 'د/ حازم طه إسماعيل';
   const bio = site.bio || {};
   const sections = [
+    ['ترجمة الدكتور', 'translation'],
     ['نبذة عنه', 'intro'],
     ['مشايخه', 'teachers'],
     ['مؤلفاته', 'works'],
@@ -751,14 +752,16 @@ function aboutPage({ site, model, base, origin }) {
     '</div>' +
     (() => {
       const filled = sections
-        .map(([title, key]) => [title, (Array.isArray(bio[key]) ? bio[key] : []).filter(Boolean)])
-        .filter(([, list]) => list.length);
+        .map(([title, key]) => [title, key, (Array.isArray(bio[key]) ? bio[key] : []).filter(Boolean)])
+        .filter(([, , list]) => list.length);
       if (!filled.length) {
         return '<section><h2>سيرة الشيخ</h2>' +
           '<p>مكان مخصص لسيرة الشيخ بقلمه: نبذة عنه، ومشايخه، ومؤلفاته، وأنشطته الدعوية، تُضاف كما تصل من فضيلته.</p></section>';
       }
-      return filled.map(([title, list]) =>
-        '<section><h2>' + esc(title) + '</h2>' + list.map((p) => '<p>' + esc(p) + '</p>').join('') + '</section>').join('');
+      return filled.map(([title, key, list]) =>
+        '<section><h2>' + esc(title) + '</h2>' + list.map((p) => '<p>' + esc(p) + '</p>').join('') +
+        (key === 'translation' && bio.translationSource ? '<p class="fine">' + esc(bio.translationSource) + '</p>' : '') +
+        '</section>').join('');
     })() +
     (site.youtube ? '<section><h2>حسابه على يوتيوب</h2><p>كل الحلقات الجديدة تُنشر أولًا على القناة، ومنها تُجمع هنا.</p><p>' + ytButton(site) + '</p></section>' : '') +
     '</div></main>' +
