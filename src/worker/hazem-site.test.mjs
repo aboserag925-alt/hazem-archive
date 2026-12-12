@@ -248,6 +248,34 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     assert.ok((await platform.text()).includes('name="robots" content="noindex,follow'));
   });
 
+  it('المقالات: صفحة /articles بصورة الصفحة ونص مستخرج، ورابط في القائمة', async () => {
+    const doc = JSON.parse(fs.readFileSync(new URL('../../app/hazem/articles.json', import.meta.url), 'utf8'));
+    const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    assert.equal(doc.items.length, 6, 'ستة مقالات');
+    const html = await (await get('/articles')).text();
+    assert.equal((html.match(/<article class="paper"/g) || []).length, 6, 'ستة مقالات في الصفحة');
+    assert.equal((html.match(/نص مستخرج من صورة/g) || []).length, 6, 'علامة النص المستخرج تحت كل مقال');
+    assert.ok(html.includes('aria-current="page">مقالات'), 'رابط المقالات في القائمة');
+    assert.ok(html.includes('<link rel="canonical" href="https://site.example/articles">'), 'canonical');
+    assert.ok(html.includes('"@type":"CollectionPage"'), 'JSON-LD');
+    for (const item of doc.items) {
+      assert.ok(html.includes('id="' + item.slug + '"'), 'مرساة: ' + item.slug);
+      assert.ok(html.includes(esc(item.title)), 'العنوان كما طُبع: ' + item.slug);
+      assert.ok(html.includes('src="/articles-img/' + item.slug + '-view.jpg"'), 'صورة: ' + item.slug);
+      assert.ok(html.includes('href="/articles-img/' + item.slug + '-full.jpg"'), 'الحجم الكامل: ' + item.slug);
+      if (item.issue) assert.ok(html.includes('العدد ' + esc(item.issue)), 'رقم العدد: ' + item.slug);
+      assert.ok(html.includes(esc(item.date)), 'التاريخ: ' + item.slug);
+      for (const paragraph of item.body) {
+        assert.ok(html.includes(esc(paragraph)), 'نص المقال: ' + item.slug);
+      }
+      if (item.uncertain) assert.ok(html.includes(esc(item.uncertain)), 'ملاحظة الشك: ' + item.slug);
+    }
+    const img = await get('/articles-img/' + doc.items[0].slug + '-view.jpg');
+    assert.equal(img.status, 200, 'صورة المقال تُخدم');
+    const sitemap = await (await get('/sitemap.xml')).text();
+    assert.ok(sitemap.includes('<loc>https://site.example/articles</loc>'), 'المقالات في خريطة الموقع');
+  });
+
   it('المسار غير الموجود يرجع 404 عربية', async () => {
     const r = await get('/not-a-page');
     assert.equal(r.status, 404);

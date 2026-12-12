@@ -8,6 +8,7 @@
  *   /hazem/lesson/<id>          صفحة الحلقة
  *   /hazem/series/<slug>        صفحة السلسلة
  *   /hazem/about                عن الشيخ (مكان النبذة جاهز)
+ *   /hazem/articles             مقالاته في الصحافة: صورة الصفحة ونصها المستخرج
  *   /hazem/sitemap.xml          خريطة الموقع لكل الحلقات
  *   /hazem/robots.txt           سماح بالفهرسة
  *
@@ -20,6 +21,8 @@
 export const HAZEM_BASE = '/hazem';
 const DATA_ASSET = '/hazem/archive.json';
 const SITE_ASSET = '/hazem/site.json';
+const ARTICLES_ASSET = '/hazem/articles.json';
+const ARTICLES_IMG_DIR = '/articles-img/';
 const PORTRAIT_ASSET = '/hazem/portrait.jpg';
 const ICON_ASSET = '/hazem/icon-192.png';
 const LESSON_RE = /^\/lesson\/(\d{1,9})\/?$/;
@@ -94,6 +97,16 @@ async function loadSite(env, origin) {
   let site = {};
   if (siteRes) { try { site = (await siteRes.json()) || {}; } catch { site = {}; } }
   return { videos: data.videos, site };
+}
+
+// مقالات الجريدة: ملف منفصل حتى لا يُحمَّل مع كل صفحة.
+async function loadArticles(env, origin) {
+  const res = await readAsset(env, origin, ARTICLES_ASSET);
+  if (!res) return { items: [] };
+  let doc = null;
+  try { doc = await res.json(); } catch { return { items: [] }; }
+  if (!doc || !Array.isArray(doc.items)) return { items: [] };
+  return doc;
 }
 
 function seriesFor(normalizedTitle) {
@@ -196,6 +209,7 @@ function topbar(site, base, active) {
     link(base + '/#archive', 'الحلقات', 'archive') +
     link(base + '/#series', 'السلاسل', 'series') +
     link(base + '/books', 'كتب', 'books') +
+    link(base + '/articles', 'مقالات', 'articles') +
     link(base + '/about', 'عن الشيخ', 'about') +
     '</nav>' +
     ytButton(site, 'topbar-yt') +
@@ -778,6 +792,90 @@ function aboutPage({ site, model, base, origin }) {
   }) + body;
 }
 
+function articleCard(article, base) {
+  const paper = article.paper || 'هوت بلدي';
+  const issue = article.issue ? 'العدد ' + article.issue : 'العدد غير مقروء في الصورة';
+  const view = base + '/' + article.image;
+  const full = base + '/' + (article.imageFull || article.image);
+  const dims = article.w && article.h ? ' width="' + article.w + '" height="' + article.h + '"' : '';
+  return '<article class="paper" id="' + esc(article.slug) + '">' +
+    '<header class="paper-head">' +
+    '<h2>' + esc(article.title) + '</h2>' +
+    '<p class="paper-meta"><span>جريدة ' + esc(paper) + '</span><span class="dot">·</span><span>' + esc(issue) + '</span><span class="dot">·</span><span>' + esc(article.date || '') + '</span></p>' +
+    (article.column ? '<p class="paper-col">عمود: ' + esc(article.column) + '</p>' : '') +
+    '</header>' +
+    '<figure class="paper-fig">' +
+    '<a href="' + esc(full) + '" target="_blank" rel="noopener">' +
+    '<img src="' + esc(view) + '" alt="صفحة المقال كما نُشرت في جريدة ' + esc(paper) + '"' + dims + ' loading="lazy" decoding="async">' +
+    '</a>' +
+    '<figcaption>صفحة المقال كما نُشرت. اضغط الصورة لعرضها بالحجم الكامل.</figcaption>' +
+    '</figure>' +
+    '<div class="paper-text">' +
+    '<p class="paper-label">نص مستخرج من صورة</p>' +
+    (Array.isArray(article.body) ? article.body : []).filter(Boolean).map((p) => '<p>' + esc(p) + '</p>').join('') +
+    '</div>' +
+    (article.uncertain ? '<p class="paper-note">' + esc(article.uncertain) + '</p>' : '') +
+    '</article>';
+}
+
+function articlesPage({ site, articles, base, origin }) {
+  const name = site.name || 'د/ حازم طه إسماعيل';
+  const items = (articles.items || []).slice();
+  const canonical = origin + base + '/articles';
+  const description = items.length
+    ? 'مقالات ' + name + ' في الصحافة: ' + items.map((item) => '«' + item.title + '»').join('، ') + '.'
+    : 'مقالات ' + name + ' في الصحافة.';
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    url: canonical,
+    name: 'مقالات ' + name,
+    inLanguage: 'ar',
+    ...(items.length ? {
+      hasPart: items.map((item) => ({
+        '@type': 'Article',
+        headline: item.title,
+        datePublished: item.date_iso || undefined,
+        inLanguage: 'ar',
+        image: origin + base + '/' + item.image,
+        author: { '@type': 'Person', name }
+      }))
+    } : {})
+  };
+  const index = items.length
+    ? '<ul class="paper-index">' + items.map((item) =>
+        '<li><a href="#' + esc(item.slug) + '">' + esc(item.title) + '</a>' +
+        '<span>' + esc(item.date || '') + '</span></li>').join('') + '</ul>'
+    : '';
+  const body =
+    topbar(site, base, 'articles') +
+    '<main id="main"><div class="wrap articles">' +
+    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الرئيسية</a><span>/</span><span>مقالات</span></nav>' +
+    '<section class="hero" style="padding-top:18px">' +
+    '<p class="eyebrow">في الصحافة</p>' +
+    '<h1>مقالات ' + esc(name) + '</h1>' +
+    '<p class="lede">' + esc(items.length
+      ? 'مقالات نُشرت في جريدة «هوت بلدي» في عمود «دفتر أحوال الروافض». تحت كل صورة نص المقال مستخرجًا منها، مع تصحيح الأخطاء الظاهرة في الطباعة.'
+      : 'تُضاف المقالات هنا فور توفر صورها.') + '</p>' +
+    '</section>' +
+    index +
+    (items.length
+      ? items.map((item) => articleCard(item, base)).join('')
+      : '<p class="empty">لا توجد مقالات منشورة بعد.</p>') +
+    '</div></main>' +
+    pageFoot(site, base, origin);
+  return pageHead({
+    site, base, origin,
+    title: 'مقالات ' + name,
+    description,
+    canonical,
+    image: items.length ? origin + base + '/' + items[0].image : origin + base + '/portrait.jpg',
+    imageAlt: 'مقالات ' + name,
+    type: 'website',
+    jsonLd
+  }) + body;
+}
+
 function notFoundPage({ site, base, origin }) {
   const name = site.name || 'د/ حازم طه إسماعيل';
   const body =
@@ -808,6 +906,7 @@ function sitemapXml({ model, base, origin }) {
     url('/', newest, '1.0') +
     url('/about', '', '0.5') +
     url('/books', '', '0.6') +
+    url('/articles', '', '0.6') +
     model.seriesList.map((entry) => url('/series/' + entry.slug, '', '0.6')).join('') +
     model.items.map((item) => url('/lesson/' + item.id, item.d, '0.7')).join('') +
     '</urlset>';
@@ -841,7 +940,7 @@ export async function hazemRoute(request, env, securityHeaders) {
   };
 
   // أصول ثابتة تُخدم من مجلد الأرشيف نفسه (تعمل على الجذر أيضًا).
-  if (STATIC_ASSETS.has(path) || path === '/favicon.ico' || path.startsWith('/fonts/') || path.startsWith(BOOK_DIR)) {
+  if (STATIC_ASSETS.has(path) || path === '/favicon.ico' || path.startsWith('/fonts/') || path.startsWith(BOOK_DIR) || path.startsWith(ARTICLES_IMG_DIR)) {
     const assetPath = path === '/favicon.ico' ? '/hazem/favicon.png' : '/hazem' + path;
     const asset = await readAsset(env, url.origin, assetPath);
     if (!asset) return new Response('Not found', { status: 404, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } });
@@ -881,6 +980,10 @@ export async function hazemRoute(request, env, securityHeaders) {
   if (path === '/books' || path === '/books/') {
     const books = await loadBooks(site, env, url.origin);
     return new Response(request.method === 'HEAD' ? null : booksPage({ ...ctx, books }), { status: 200, headers: html });
+  }
+  if (path === '/articles' || path === '/articles/') {
+    const articles = await loadArticles(env, url.origin);
+    return new Response(request.method === 'HEAD' ? null : articlesPage({ ...ctx, articles }), { status: 200, headers: html });
   }
   if (path === '/about' || path === '/about/') {
     return new Response(request.method === 'HEAD' ? null : aboutPage(ctx), { status: 200, headers: html });
