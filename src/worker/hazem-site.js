@@ -115,6 +115,7 @@ function buildModel(videos) {
       img: String(video.img || video.th || ''),
       th: String(video.th || ''),
       yt: video.yt ? String(video.yt) : '',
+      source_channel: String(video.source_channel || ''),
       src: String(video.src || ''),
       views: Number(video.v || 0),
       titleNorm,
@@ -219,6 +220,7 @@ function pageFoot(site, base, origin) {
 
 function card(item, base) {
   const series = item.series ? '<span class="s">' + esc(item.series.name) + '</span>' : '';
+  const source = item.source_channel === 'قناة الندى الفضائية ' ? '<span class="source-channel">المصدر: قناة الندى الفضائية</span>' : '';
   return '<li class="card" data-t="' + esc(item.titleNorm) + '" data-y="' + esc(item.year) + '" data-s="' + esc(item.series ? item.series.slug : '') + '">' +
     '<a href="' + base + '/lesson/' + item.id + '">' +
     '<span class="thumb">' +
@@ -226,7 +228,7 @@ function card(item, base) {
     '<span class="play" aria-hidden="true"></span>' +
     '</span>' +
     '<span class="body"><span class="title">' + esc(item.t) + '</span>' +
-    '<span class="meta"><span>' + esc(arDate(item.d)) + '</span>' + series + '</span></span>' +
+    '<span class="meta"><span>' + esc(arDate(item.d)) + '</span>' + series + source + '</span></span>' +
     '</a></li>';
 }
 
@@ -567,7 +569,7 @@ function lessonPage({ site, model, item, base, origin }) {
         name: item.t,
         description,
         thumbnailUrl: [item.img],
-        uploadDate: item.d,
+        ...(item.d ? { uploadDate: item.d } : {}),
         url: canonical,
         inLanguage: 'ar',
         ...(item.yt ? { embedUrl: 'https://www.youtube-nocookie.com/embed/' + item.yt } : {}),
