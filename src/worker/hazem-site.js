@@ -142,7 +142,14 @@ function buildModel(videos) {
       src: String(video.src || ''),
       views: Number(video.v || 0),
       titleNorm,
-      series
+      series,
+      // هل يحمل العنوان رقم حلقة بنفسه؟ («الحلقة 23» أو «ح 4» أو «الحلقة الأولى»)
+      ownEpisodeNumber: (() => {
+        const digits = /الحلقه\s*(?:رقم\s*)?(\d{1,3})/.exec(titleNorm);
+        if (digits) return Number(digits[1]);
+        if (/الحلقه/.test(titleNorm) || /(?:^|\s)(?:ح|ج)\s*\d/.test(titleNorm)) return -1;
+        return 0;
+      })()
     };
   });
   items.sort((a, b) => (a.d === b.d ? b.id - a.id : (a.d < b.d ? 1 : -1)));
@@ -152,12 +159,31 @@ function buildModel(videos) {
     const list = items.filter((item) => item.series && item.series.slug === rule.slug);
     return { ...rule, count: list.length, items: list };
   }).filter((entry) => entry.count > 0);
+  // رقم الحلقة داخل سلسلتها: ترتيب الأرشيف نفسه (المعرّف يطابق ترتيب التاريخ)،
+  // فيأخذ كل درس رقمه وروابط الحلقة السابقة والتالية داخل السلسلة.
+  for (const entry of seriesList) {
+    const ordered = entry.items.slice().sort((a, b) => a.id - b.id);
+    ordered.forEach((item, index) => {
+      item.episode = index + 1;
+      item.episodeCount = ordered.length;
+      item.prevInSeries = ordered[index - 1] || null;
+      item.nextInSeries = ordered[index + 1] || null;
+    });
+    entry.ordered = ordered;
+    entry.first = ordered[0] || null;
+    entry.last = ordered[ordered.length - 1] || null;
+  }
+  // جيران الحلقة في الأرشيف كله (الأحدث أولًا) لمن ليست له سلسلة.
+  items.forEach((item, index) => {
+    item.archiveNewer = items[index - 1] || null;
+    item.archiveOlder = items[index + 1] || null;
+  });
   return { items, byId, years, seriesList };
 }
 
 /* ============================ الهيكل العام ============================ */
 
-function pageHead({ site, base, origin, title, description, canonical, image, imageAlt, type, jsonLd, extraHead, noindex }) {
+function pageHead({ site, base, origin, title, description, canonical, image, imageAlt, type, jsonLd, extraHead, noindex, preconnect }) {
   // معاينات المنصة بلا فهرسة تلقائيًا؛ أي نطاق حقيقي يُفهرس.
   if (noindex === undefined) {
     try { noindex = isPreviewHost(new URL(origin).hostname); } catch { noindex = false; }
@@ -171,6 +197,9 @@ function pageHead({ site, base, origin, title, description, canonical, image, im
     '<meta name="description" content="' + esc(description) + '">' +
     '<link rel="canonical" href="' + esc(canonical) + '">' +
     '<meta name="robots" content="' + (noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large,max-snippet:-1') + '">' +
+    /* خط المتن يُحمَّل مبكرًا حتى لا تتأخر أول جملة ظاهرة على الشاشة */
+    '<link rel="preload" href="' + base + '/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>' +
+    (Array.isArray(preconnect) ? preconnect.map((href) => '<link rel="preconnect" href="' + esc(href) + '">').join('') : '') +
     '<meta name="theme-color" content="#F7F8FA">' +
     '<link rel="icon" href="' + base + '/icon-192.png" type="image/png">' +
     '<link rel="apple-touch-icon" href="' + base + '/icon-192.png">' +
@@ -242,13 +271,13 @@ function pageFoot(site, base, origin) {
 
 /* ============================ المكوّنات ============================ */
 
-function card(item, base) {
+function card(item, base, priority) {
   const series = item.series ? '<span class="s">' + esc(item.series.name) + '</span>' : '';
   const source = item.source_channel === 'قناة الندى الفضائية ' ? '<span class="source-channel">المصدر: قناة الندى الفضائية</span>' : '';
   return '<li class="card" data-t="' + esc(item.titleNorm) + '" data-y="' + esc(item.year) + '" data-s="' + esc(item.series ? item.series.slug : '') + '">' +
     '<a href="' + base + '/lesson/' + item.id + '">' +
     '<span class="thumb">' +
-    '<img src="' + esc(item.img) + '" alt="" loading="lazy" decoding="async" width="1024" height="576" onerror="this.style.visibility=\'hidden\'">' +
+    '<img src="' + esc(item.img) + '" alt="" ' + (priority ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"') + ' decoding="async" width="1024" height="576" onerror="this.style.visibility=\'hidden\'">' +
     '<span class="play" aria-hidden="true"></span>' +
     '</span>' +
     '<span class="body"><span class="title">' + esc(item.t) + '</span>' +
@@ -256,9 +285,14 @@ function card(item, base) {
     '</a></li>';
 }
 
-function grid(items, base) {
-  return '<ul class="grid" id="grid">' + items.map((item) => card(item, base)).join('') + '</ul>' +
-    '<p class="empty" id="empty" hidden>لا توجد حلقات مطابقة لهذا البحث.</p>';
+// الشبكة في الغلاف هي وحدها التي تحمل المعرّفات التي يستخدمها سكربت البحث والتصفية.
+function grid(items, base, options) {
+  const opts = options || {};
+  const id = opts.id ? ' id="' + esc(opts.id) + '"' : '';
+  const priority = Number(opts.priority) || 0;
+  return '<ul class="grid"' + id + '>' +
+    items.map((item, index) => card(item, base, index < priority)).join('') + '</ul>' +
+    (opts.empty ? '<p class="empty" id="empty" hidden>لا توجد حلقات مطابقة لهذا البحث.</p>' : '');
 }
 
 const FILTER_SCRIPT = `
@@ -589,7 +623,7 @@ function homePage({ site, model, books, base, origin }) {
     (seriesChips.length ? chipsRow('series', 'السلسلة', [{ value: 'all', label: 'الكل' }, ...seriesChips], 'all') : '') +
     '</div></div>' +
     '<p class="count" id="count" role="status" aria-live="polite">' + model.items.length + ' حلقة</p>' +
-    grid(model.items, base) +
+    grid(model.items, base, { id: 'grid', empty: true, priority: 4 }) +
     '</section>' +
     '</div></main>' +
     '<script>' + FILTER_SCRIPT + '</script>' +
@@ -602,21 +636,78 @@ function homePage({ site, model, books, base, origin }) {
     image: origin + base + '/portrait.jpg',
     imageAlt: name,
     type: 'website',
-    jsonLd
+    jsonLd,
+    preconnect: ['https://i.ytimg.com', 'https://daliel.net']
   }) + body;
 }
 
-function lessonDescription(site, item) {
+/* ============================ عناوين الحلقات ووصفها ============================ */
+
+// اسم الشيخ واسم القناة يتكرران في عنوان كل حلقة تقريبًا؛ نُزيلهما من وسم <title>
+// ومن وصف البحث فقط ليبقى موضوع الحلقة نفسه ظاهرًا. العنوان في الصفحة (h1) يبقى حرفيًا كما هو.
+const AR_NON_WORD = '[^\u0621-\u064Aa-zA-Z0-9]';
+const D_MARK = '(?:د\\s*' + AR_NON_WORD + '{0,3}\\s*)?';
+const NAME_CORE = '(?:حازم(?:\\s*(?:بن)?\\s*طه)?(?:\\s*(?:إسماعيل|اسماعيل))?|طه\\s*(?:إسماعيل|اسماعيل)?|(?:إسماعيل|اسماعيل))';
+const TOPIC_PREFIX = [
+  new RegExp('^' + D_MARK + '(?:ال)?(?:دكتور|شيخ)\\s*' + AR_NON_WORD + '{0,3}\\s*'),
+  new RegExp('^' + D_MARK + NAME_CORE + '\\s*[.:\\-|،]*\\s*')
+];
+const TOPIC_NOISE = [
+  /\s*(?:على|في|من)?\s*قناة\s*(?:صفا|الندى)\s*(?:الفضائية)?\s*/g,
+  new RegExp('\\s*تقديم\\s*' + D_MARK + NAME_CORE + '\\s*', 'g'),
+  new RegExp('\\s*[.\\-|،]{2,}\\s*' + D_MARK + NAME_CORE + '\\s*$'),
+  new RegExp('\\s+' + D_MARK + NAME_CORE + '\\s*$'),
+  new RegExp('\\s+' + D_MARK + '(?:ال)?(?:دكتور|شيخ)\\s*' + NAME_CORE + '\\s*$')
+];
+
+function cleanTopic(title) {
+  const raw = String(title || '').replace(/\s+/g, ' ').trim();
+  let out = raw;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const before = out;
+    for (const re of TOPIC_PREFIX) out = out.replace(re, '').trim();
+    if (out === before) break;
+  }
+  for (const re of TOPIC_NOISE) out = out.replace(re, ' ');
+  out = out.replace(/\s+/g, ' ').replace(/^[\s.:\-|،]+/, '').replace(/[\s.:\-|،]+$/, '').trim();
+  return out.length >= 12 ? out : raw;
+}
+
+// عنوان الحلقة ووصفها: السلسلة ورقم الحلقة والموضوع، ثم التاريخ، في وصف فريد لكل حلقة.
+// إن كان عنوان الحلقة نفسه يحمل رقمها أو يسمّي سلسلتها، لا نفرض عليه رقمًا آخر ولا نكرر الاسم.
+function lessonSeo(site, item, total) {
   const name = site.name || 'د/ حازم طه إسماعيل';
+  const siteName = site.siteName || 'الموقع الرسمي للدكتور حازم طه إسماعيل';
+  const topic = cleanTopic(item.t);
   const date = arDate(item.d);
-  const series = item.series ? ' من سلسلة «' + item.series.name + '»' : '';
-  return 'حلقة «' + item.t + '»' + series + ' — من موقع ' + name + (date ? '، نُشرت في ' + date : '') + '.';
+  const seriesName = item.series ? item.series.name : '';
+  const topicHasSeries = Boolean(seriesName) && item.titleNorm.includes(normAr(seriesName));
+  const own = item.ownEpisodeNumber;
+  let label = '';
+  if (seriesName && own === 0 && item.episode) {
+    label = 'الحلقة ' + item.episode + (topicHasSeries ? '' : ' من سلسلة «' + seriesName + '»');
+  } else if (seriesName && !topicHasSeries) {
+    label = 'سلسلة «' + seriesName + '»';
+  }
+  let title = [label, topic].filter(Boolean).join(' — ');
+  // اسم الشيخ يُضاف إلى العنوان القصير فقط؛ العناوين الطويلة يكفيها الموضوع والسلسلة.
+  if (title.length <= 55) title += ' — ' + name;
+  let description = label ? label + ': ' + topic + '.' : topic + '.';
+  if (date) description += ' نُشرت في ' + date + '.';
+  const tail = 'حلقة كاملة من أرشيف ' + siteName + (total ? ' (' + total + ' حلقة)' : '') + '.';
+  if (description.length + tail.length + 1 <= 210) description += ' ' + tail;
+  return { title, description, topic, label };
+}
+
+function lessonDescription(site, item) {
+  return lessonSeo(site, item, 0).description;
 }
 
 function lessonPage({ site, model, item, base, origin }) {
   const name = site.name || 'د/ حازم طه إسماعيل';
   const canonical = origin + base + '/lesson/' + item.id;
-  const description = lessonDescription(site, item);
+  const seo = lessonSeo(site, item, model.items.length);
+  const description = seo.description;
   const player = item.yt
     ? '<iframe class="player" src="https://www.youtube-nocookie.com/embed/' + esc(item.yt) + '?rel=0" title="' + esc(item.t) +
       '" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>'
@@ -634,27 +725,48 @@ function lessonPage({ site, model, item, base, origin }) {
         const list = siblings.concat(recent).slice(0, 8);
         return list.length ? '<section class="related"><h2>حلقات أخرى</h2>' + grid(list, base) + '</section>' : '';
       })();
+  // التنقل بين الحلقات: داخل السلسلة أولًا، وإلا فترتيب الأرشيف نفسه.
+  const prev = item.series ? item.prevInSeries : item.archiveOlder;
+  const next = item.series ? item.nextInSeries : item.archiveNewer;
+  const prevLabel = item.series ? 'السابقة في السلسلة' : 'الحلقة الأقدم';
+  const nextLabel = item.series ? 'التالية في السلسلة' : 'الحلقة الأحدث';
+  const epLink = (other, label, rel, extraClass) => other
+    ? '<a class="epnav-item' + (extraClass ? ' ' + extraClass : '') + '" rel="' + rel + '" href="' + base + '/lesson/' + other.id + '">' +
+      '<span class="k">' + label + '</span><span class="v">' + esc(cleanTopic(other.t)) + '</span></a>'
+    : '<span class="epnav-gap" aria-hidden="true"></span>';
+  const epNav = (prev || next)
+    ? '<nav class="epnav" aria-label="التنقل بين الحلقات">' +
+      epLink(prev, prevLabel, 'prev', '') + epLink(next, nextLabel, 'next', 'epnav-next') +
+      '</nav>'
+    : '';
+  const seriesUrl = item.series ? origin + base + '/series/' + item.series.slug : '';
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'VideoObject',
+        '@id': canonical + '#video',
         name: item.t,
+        alternateName: seo.title,
         description,
         thumbnailUrl: [item.img],
         ...(item.d ? { uploadDate: item.d } : {}),
         url: canonical,
+        mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
         inLanguage: 'ar',
         ...(item.yt ? { embedUrl: 'https://www.youtube-nocookie.com/embed/' + item.yt } : {}),
         ...(item.src ? { contentUrl: item.src } : {}),
-        publisher: { '@type': 'Person', name, url: origin + base + '/' },
-        ...(item.series ? { isPartOf: { '@type': 'CreativeWorkSeries', name: item.series.name, url: origin + base + '/series/' + item.series.slug } } : {})
+        publisher: { '@type': 'Person', name, url: origin + base + '/', ...(site.youtube ? { sameAs: [site.youtube] } : {}) },
+        ...(item.series ? {
+          isPartOf: { '@type': 'CreativeWorkSeries', name: item.series.name, url: seriesUrl },
+          partOfSeries: { '@type': 'CreativeWorkSeries', name: item.series.name, url: seriesUrl }
+        } : {})
       },
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: origin + base + '/' },
-          ...(item.series ? [{ '@type': 'ListItem', position: 2, name: item.series.name, item: origin + base + '/series/' + item.series.slug }] : []),
+          ...(item.series ? [{ '@type': 'ListItem', position: 2, name: item.series.name, item: seriesUrl }] : []),
           { '@type': 'ListItem', position: item.series ? 3 : 2, name: item.t, item: canonical }
         ]
       }
@@ -670,26 +782,32 @@ function lessonPage({ site, model, item, base, origin }) {
     player +
     '<h1>' + esc(item.t) + '</h1>' +
     '<p class="meta"><span>' + esc(arDate(item.d)) + '</span>' +
+    (item.series && item.episode && item.ownEpisodeNumber === 0
+      ? '<span class="epnum">الحلقة ' + item.episode + ' من ' + item.episodeCount + ' في السلسلة</span>'
+      : '') +
     (item.series ? '<a class="tag" href="' + base + '/series/' + item.series.slug + '">' + esc(item.series.name) + '</a>' : '') +
     '</p>' +
     '<p class="desc">' + esc(description) + '</p>' +
     '<div class="actions">' +
     (item.src ? '<a class="btn" href="' + esc(item.src) + '" target="_blank" rel="noopener nofollow">المصدر الأصلي</a>' : '') +
+    (item.series ? '<a class="btn ghost" href="' + base + '/series/' + item.series.slug + '">كل حلقات «' + esc(item.series.name) + '» (' + item.episodeCount + ')</a>' : '') +
     '<a class="btn ghost" href="' + base + '/">كل الحلقات</a>' +
     '</div>' +
     '<p class="note">الفيديو يُعرض من مصدره الأصلي، والحقوق محفوظة لصاحبه. هذه الصفحة جزء من موقع ' + esc(name) + '.</p>' +
+    epNav +
     (relatedHtml) +
     '</article></div></main>' +
     pageFoot(site, base, origin);
   return pageHead({
     site, base, origin,
-    title: item.t + ' — ' + name,
+    title: seo.title,
     description,
     canonical,
     image: item.img,
     imageAlt: item.t,
     type: 'video.other',
-    jsonLd
+    jsonLd,
+    preconnect: ['https://i.ytimg.com', 'https://daliel.net', 'https://www.youtube-nocookie.com']
   }) + body;
 }
 
@@ -699,32 +817,64 @@ function seriesPage({ site, model, entry, base, origin }) {
   const years = [...new Set(entry.items.map((item) => item.year).filter(Boolean))].sort();
   const span = years.length > 1 ? ' بين ' + years[0] + ' و' + years[years.length - 1] : (years.length === 1 ? ' في ' + years[0] : '');
   const description = 'سلسلة «' + entry.name + '» من موقع ' + name + ': ' + entry.count + ' حلقة' + span + '.';
+  const first = entry.first;
+  const last = entry.last;
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: 'سلسلة ' + entry.name,
-    description,
-    url: canonical,
-    inLanguage: 'ar',
-    isPartOf: { '@type': 'WebSite', name: site.siteName || name, url: origin + base + '/' },
-    mainEntity: {
-      '@type': 'ItemList',
-      numberOfItems: entry.count,
-      itemListElement: entry.items.slice(0, 100).map((item, index) => ({
-        '@type': 'ListItem', position: index + 1, url: origin + base + '/lesson/' + item.id, name: item.t
-      }))
-    }
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': canonical + '#series',
+        name: 'سلسلة ' + entry.name,
+        description,
+        url: canonical,
+        inLanguage: 'ar',
+        isPartOf: { '@type': 'WebSite', name: site.siteName || name, url: origin + base + '/' },
+        mainEntity: {
+          '@type': 'ItemList',
+          numberOfItems: entry.count,
+          itemListElement: entry.ordered.slice(0, 100).map((item, index) => ({
+            '@type': 'ListItem', position: index + 1, url: origin + base + '/lesson/' + item.id, name: item.t
+          }))
+        }
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: origin + base + '/' },
+          { '@type': 'ListItem', position: 2, name: 'السلاسل', item: origin + base + '/#series' },
+          { '@type': 'ListItem', position: 3, name: entry.name, item: canonical }
+        ]
+      }
+    ]
   };
+  const others = model.seriesList.filter((candidate) => candidate.slug !== entry.slug);
+  const moreHtml = others.length
+    ? '<section class="series-more"><h2>سلاسل أخرى</h2><ul>' +
+      others.map((other) =>
+        '<li><a href="' + base + '/series/' + other.slug + '">' + esc(other.name) + ' (' + other.count + ')</a></li>').join('') +
+      '</ul></section>'
+    : '';
+  const startLinks = [
+    first ? '<a class="btn ghost" href="' + base + '/lesson/' + first.id + '">ابدأ من الحلقة الأولى</a>' : '',
+    last && last.id !== (first && first.id) ? '<a class="btn ghost" href="' + base + '/lesson/' + last.id + '">أحدث حلقة في السلسلة</a>' : ''
+  ].filter(Boolean).join('');
   const body =
     topbar(site, base, 'series') +
     '<main id="main"><div class="wrap">' +
-    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الرئيسية</a><span>/</span><span>السلاسل</span></nav>' +
+    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الرئيسية</a><span>/</span>' +
+    '<a href="' + base + '/#series">السلاسل</a><span>/</span><span>' + esc(entry.name) + '</span></nav>' +
     '<section class="hero" style="padding-top:18px">' +
     '<p class="eyebrow">سلسلة</p>' +
     '<h1>' + esc(entry.name) + '</h1>' +
     '<p class="lede">' + esc(description) + '</p>' +
+    (startLinks ? '<p class="series-start">' + startLinks + '</p>' : '') +
     '</section>' +
-    grid(entry.items, base) +
+    '<section aria-labelledby="series-episodes">' +
+    '<h2 id="series-episodes" class="sec-title">كل حلقات السلسلة (' + entry.count + ')</h2>' +
+    grid(entry.items, base, { priority: 4 }) +
+    '</section>' +
+    moreHtml +
     '</div></main>' +
     pageFoot(site, base, origin);
   return pageHead({
@@ -735,7 +885,8 @@ function seriesPage({ site, model, entry, base, origin }) {
     image: entry.items[0] ? entry.items[0].img : '',
     imageAlt: entry.name,
     type: 'website',
-    jsonLd
+    jsonLd,
+    preconnect: ['https://i.ytimg.com', 'https://daliel.net']
   }) + body;
 }
 
@@ -756,6 +907,13 @@ function booksPage({ site, books, base, origin }) {
         description,
         inLanguage: 'ar',
         isPartOf: { '@type': 'WebSite', name: site.siteName || name, url: origin + base + '/' }
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: origin + base + '/' },
+          { '@type': 'ListItem', position: 2, name: 'كتب ' + name, item: canonical }
+        ]
       },
       ...books.map((book) => ({
         '@type': 'Book',
@@ -806,16 +964,27 @@ function aboutPage({ site, model, base, origin }) {
   const description = 'صفحة التعريف بـ' + name + ': نبذة عنه ومشايخه ومؤلفاته وأنشطته، ضمن موقع حلقاته.';
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'ProfilePage',
-    url: canonical,
-    inLanguage: 'ar',
-    mainEntity: {
-      '@type': 'Person',
-      name,
-      image: origin + base + '/portrait.jpg',
-      url: canonical,
-      ...(site.youtube ? { sameAs: [site.youtube] } : {})
-    }
+    '@graph': [
+      {
+        '@type': 'ProfilePage',
+        url: canonical,
+        inLanguage: 'ar',
+        mainEntity: {
+          '@type': 'Person',
+          name,
+          image: origin + base + '/portrait.jpg',
+          url: canonical,
+          ...(site.youtube ? { sameAs: [site.youtube] } : {})
+        }
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: origin + base + '/' },
+          { '@type': 'ListItem', position: 2, name: 'عن الشيخ', item: canonical }
+        ]
+      }
+    ]
   };
   const body =
     topbar(site, base, 'about') +
@@ -944,20 +1113,31 @@ function articlesPage({ site, articles, daliel, base, origin }) {
     : 'مقالات ' + name + ' في الصحافة وعلى موقع «دليل».';
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    url: canonical,
-    name: 'مقالات ' + name,
-    inLanguage: 'ar',
-    ...(items.length ? {
-      hasPart: items.map((item) => ({
-        '@type': 'Article',
-        headline: item.title,
-        datePublished: item.date_iso || undefined,
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        url: canonical,
+        name: 'مقالات ' + name,
         inLanguage: 'ar',
-        image: origin + base + '/' + item.image,
-        author: { '@type': 'Person', name }
-      }))
-    } : {})
+        ...(items.length ? {
+          hasPart: items.map((item) => ({
+            '@type': 'Article',
+            headline: item.title,
+            datePublished: item.date_iso || undefined,
+            inLanguage: 'ar',
+            image: origin + base + '/' + item.image,
+            author: { '@type': 'Person', name }
+          }))
+        } : {})
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'الرئيسية', item: origin + base + '/' },
+          { '@type': 'ListItem', position: 2, name: 'مقالات', item: canonical }
+        ]
+      }
+    ]
   };
   const index = items.length
     ? '<ul class="paper-index">' + items.map((item) =>
