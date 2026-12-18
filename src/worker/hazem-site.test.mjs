@@ -330,3 +330,91 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     assert.ok((await portrait.arrayBuffer()).byteLength > 10000);
   });
 });
+
+/* ============================ SEO للحلقات والسلاسل ============================ */
+
+function unesc(value) {
+  return String(value).replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
+function lessonIdsFrom(html) {
+  return [...html.matchAll(/href="\/lesson\/(\d+)"/g)].map((m) => Number(m[1]));
+}
+
+describe('SEO: صفحات الحلقات والسلاسل', () => {
+  it('عنوان الحلقة يحمل السلسلة أو رقمها والموضوع، ووصفها فريد ومحدود الطول', async () => {
+    const ids = lessonIdsFrom(await (await get('/series/qala-shia')).text());
+    assert.ok(ids.length > 5, 'حلقات السلسلة');
+    const seen = new Map();
+    for (const id of ids.slice(0, 10)) {
+      const html = await (await get('/lesson/' + id)).text();
+      const title = unesc(/<title>([^<]*)<\/title>/.exec(html)[1]);
+      const desc = unesc(/<meta name="description" content="([^"]*)"/.exec(html)[1]);
+      assert.ok(title.length <= 145, 'طول العنوان ' + title.length + ': ' + title);
+      assert.ok(/قال الشيعة|الحلقة \d+/.test(title), 'السلسلة أو رقم الحلقة في العنوان: ' + title);
+      assert.ok(desc.length >= 60 && desc.length <= 220, 'طول الوصف ' + desc.length);
+      assert.ok(!seen.has(desc), 'وصف مكرر بين الحلقتين ' + seen.get(desc) + ' و' + id);
+      seen.set(desc, id);
+    }
+  });
+
+  it('عنوان الحلقة الظاهر (h1) يبقى نص الدكتور كما هو', async () => {
+    const ids = lessonIdsFrom(await (await get('/series/sardab')).text());
+    for (const id of ids.slice(0, 3)) {
+      const video = data.videos.find((v) => v.id === id);
+      const html = await (await get('/lesson/' + id)).text();
+      const h1 = unesc(/<h1>([\s\S]*?)<\/h1>/.exec(html)[1]);
+      assert.equal(h1, video.t, 'عنوان الحلقة ' + id);
+    }
+  });
+
+  it('كل حلقة: رابط سلسلتها والسابقة والتالية، بلا معرّفات مكررة', async () => {
+    const ids = lessonIdsFrom(await (await get('/series/sardab')).text());
+    const middle = ids[Math.floor(ids.length / 2)];
+    const html = await (await get('/lesson/' + middle)).text();
+    assert.ok(html.includes('class="epnav"'), 'شريط التنقل');
+    assert.match(html, /rel="prev" href="\/lesson\/\d+"/, 'الحلقة السابقة');
+    assert.match(html, /rel="next" href="\/lesson\/\d+"/, 'الحلقة التالية');
+    assert.ok(html.includes('href="/series/sardab"'), 'رابط السلسلة');
+    assert.ok(html.includes('كل حلقات «'), 'رابط كل حلقات السلسلة');
+    const idList = [...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(new Set(idList).size, idList.length, 'معرّفات مكررة: ' + idList.join(','));
+  });
+
+  it('البيانات المنظمة: VideoObject من السلسلة، وتاريخ النشر حين يتوفر', async () => {
+    const ids = lessonIdsFrom(await (await get('/series/qala-shia')).text());
+    const withDate = ids.map((id) => data.videos.find((v) => v.id === id)).find((v) => v.d);
+    const html = await (await get('/lesson/' + withDate.id)).text();
+    assert.ok(html.includes('"@type":"VideoObject"'));
+    assert.ok(html.includes('"partOfSeries":{"@type":"CreativeWorkSeries"'), 'الحلقة جزء من السلسلة');
+    assert.ok(html.includes('"alternateName":"'), 'عنوان بديل منظم');
+    assert.ok(html.includes('"uploadDate":"' + withDate.d + '"'));
+    assert.ok(html.includes('"@type":"BreadcrumbList"'));
+    for (const block of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+      JSON.parse(block[1]);
+    }
+  });
+
+  it('صفحة السلسلة: مسار تصفح وترقيم وروابط لبقية السلاسل', async () => {
+    const html = await (await get('/series/naqd-kutub')).text();
+    assert.ok(html.includes('<a href="/#series">السلاسل</a>'), 'السلاسل في مسار التصفح');
+    assert.ok(html.includes('id="series-episodes"'), 'عنوان قسم الحلقات');
+    assert.ok(html.includes('ابدأ من الحلقة الأولى'), 'رابط أول حلقة');
+    assert.ok(html.includes('class="series-more"'), 'بقية السلاسل');
+    assert.ok(html.includes('"@type":"BreadcrumbList"'), 'BreadcrumbList');
+    assert.ok(html.includes('"@type":"CollectionPage"'));
+    const idList = [...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(new Set(idList).size, idList.length, 'معرّفات مكررة');
+  });
+
+  it('سرعة أول رسم: preload للخط وpreconnect للصور وأولوية لأول صف', async () => {
+    const home = await (await get('')).text();
+    assert.ok(home.includes('<link rel="preload" href="/fonts/plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>'), 'preload للخط');
+    assert.ok(home.includes('<link rel="preconnect" href="https://i.ytimg.com">'), 'preconnect للصور');
+    assert.equal((home.match(/fetchpriority="high"/g) || []).length, 4, 'أول أربع صور بأولوية');
+    assert.equal((home.match(/id="grid"/g) || []).length, 1, 'معرّف الشبكة مرة واحدة');
+    const lesson = await (await get('/lesson/' + lessonIdsFrom(home)[0])).text();
+    assert.ok(lesson.includes('rel="preconnect" href="https://www.youtube-nocookie.com"'), 'preconnect للمشغل');
+  });
+});
