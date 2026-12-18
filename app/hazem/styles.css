@@ -264,3 +264,24 @@ footer .fine{font-size:12px; color:var(--muted)}
 =======
 .source-channel{display:block;font-size:.82rem;color:#64748b;margin-top:.25rem}
 
+
+
+/* ===== صفحة الروابط /links ===== */
+.links-page{max-width:540px;margin:0 auto;padding:30px 0 10px;text-align:center}
+.links-avatar{display:block;width:96px;height:96px;margin:0 auto 14px;border-radius:50%;overflow:hidden;border:2px solid var(--gold);background:var(--paper-2)}
+.links-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.links-page h1{margin:0 0 6px;font-size:clamp(24px,5vw,30px);line-height:1.4;color:var(--navy);font-family:'Noto Naskh Arabic',serif}
+.links-sub{margin:0 0 22px;color:var(--muted);font-size:15.5px;line-height:1.8}
+.links-cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:14px 18px;margin:0 0 22px;border-radius:16px;background:var(--gold);color:#0B2450;text-decoration:none;font-weight:700;font-size:18px;border:1px solid rgba(0,41,107,.18)}
+.links-cta:hover{background:#FFD233;text-decoration:none}
+.links-cta .yt-ico{width:26px;height:26px}
+.links-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.links-list a{display:flex;align-items:center;gap:14px;min-height:64px;padding:12px 16px;border:1px solid var(--line-2);border-radius:16px;background:var(--card);text-decoration:none;color:var(--navy);text-align:right}
+.links-list a:hover{border-color:var(--gold);box-shadow:0 6px 18px rgba(0,41,107,.08);text-decoration:none}
+.links-list .ic{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--tint);color:var(--navy)}
+.links-list .ic svg{width:22px;height:22px}
+.links-list .tx{min-width:0}
+.links-list b{display:block;font-size:17px;line-height:1.5}
+.links-list .u{display:block;color:var(--muted);font-size:13px;line-height:1.6;word-break:break-word}
+.links-foot{margin:22px 0 0;color:var(--muted);font-size:13px;line-height:1.8}
+@media (max-width:420px){.links-list b{font-size:16px}}
