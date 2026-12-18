@@ -330,3 +330,32 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     assert.ok((await portrait.arrayBuffer()).byteLength > 10000);
   });
 });
+
+
+describe('صفحة الروابط /links', () => {
+  it('تجمع منصات الدكتور كلها بلا كواي وبلا دومين معاينة', async () => {
+    const r = await get('/links');
+    assert.equal(r.status, 200);
+    const html = await r.text();
+    assert.match(html, /<title>د\. حازم طه إسماعيل \| كل الروابط الرسمية<\/title>/);
+    assert.ok(html.includes('<link rel="canonical" href="https://site.example/links">'), 'canonical');
+    assert.ok(html.includes('sub_confirmation=1'), 'زر الاشتراك في يوتيوب');
+    for (const href of [
+      'https://www.youtube.com/@drhazemtaha79',
+      'https://www.facebook.com/DrHazemTaha1',
+      'https://www.facebook.com/Hazem.Taha.Esmaeil',
+      'https://www.tiktok.com/@dr.hazem_taha_ismail',
+      'https://t.me/Sunnis9'
+    ]) {
+      assert.ok(html.includes('href="' + href + '"'), 'رابط: ' + href);
+    }
+    assert.ok(html.includes('<a href="/"'), 'رابط الموقع نفسه');
+    assert.ok(!/kw\.ai/i.test(html), 'لا كواي');
+    assert.ok(!/pages\.dev/i.test(html), 'لا دومين معاينة');
+  });
+
+  it('/links داخل خريطة الموقع', async () => {
+    const xml = await (await get('/sitemap.xml')).text();
+    assert.ok(xml.includes('<loc>https://site.example/links</loc>'));
+  });
+});
