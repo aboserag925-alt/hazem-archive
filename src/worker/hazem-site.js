@@ -1004,6 +1004,74 @@ function articlesPage({ site, articles, daliel, base, origin }) {
   }) + body;
 }
 
+/* ============================ صفحة الروابط ============================ */
+
+const LINK_ICONS = {
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/></svg>',
+  youtube: YT_ICON,
+  facebook: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.6 21v-7.1h2.4l.4-2.8h-2.8V9.3c0-.8.2-1.4 1.4-1.4h1.5V5.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2h-2.4v2.8h2.4V21z"/></svg>',
+  tiktok: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.6 3.2c.4 2.2 1.9 3.7 4.1 3.9v2.7c-1.5.1-2.9-.4-4.1-1.3v6.2a5.4 5.4 0 1 1-5.4-5.4c.3 0 .6 0 .9.1v2.8a2.6 2.6 0 1 0 1.8 2.5V3.2z"/></svg>',
+  telegram: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 4.3 2.9 11.5c-.9.3-.9 1.5 0 1.8l4.5 1.5 1.7 5.1c.2.7 1.1.9 1.6.3l2.4-2.6 4.6 3.4c.7.5 1.6.1 1.8-.7l3-14.5c.2-.9-.7-1.6-1.5-1.3zM9.4 14.2l8.2-6.2-6.4 7z"/></svg>'
+};
+
+// منصات الدكتور الرسمية، بالترتيب المعتمد في صفحة /links.
+// الموقع ويوتيوب يُقرآن من بيانات الموقع، والباقي ثابت هنا.
+const PLATFORM_LINKS = [
+  { label: 'الموقع الرسمي', icon: 'globe', self: true },
+  { label: 'قناة يوتيوب', icon: 'youtube', youtube: true },
+  { label: 'صفحة فيسبوك', icon: 'facebook', href: 'https://www.facebook.com/DrHazemTaha1', shown: 'facebook.com/DrHazemTaha1' },
+  { label: 'فيسبوك — صفحة تانية', icon: 'facebook', href: 'https://www.facebook.com/Hazem.Taha.Esmaeil', shown: 'facebook.com/Hazem.Taha.Esmaeil' },
+  { label: 'تيك توك', icon: 'tiktok', href: 'https://www.tiktok.com/@dr.hazem_taha_ismail', shown: 'tiktok.com/@dr.hazem_taha_ismail' },
+  { label: 'تيليجرام', icon: 'telegram', href: 'https://t.me/Sunnis9', shown: 't.me/Sunnis9' }
+];
+
+function shortUrl(value) {
+  return String(value || '').replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+}
+
+// صفحة واحدة تجمع منصات الدكتور، تُشارَك بدل نثر الروابط في وصف القناة.
+function linksPage({ site, base, origin }) {
+  const name = site.name || 'د/ حازم طه إسماعيل';
+  const title = 'د. حازم طه إسماعيل | كل الروابط الرسمية';
+  const description = 'د. حازم طه إسماعيل | كل الروابط الرسمية';
+  const canonical = origin + base + '/links';
+  const yt = site.youtube || 'https://www.youtube.com/@drhazemtaha79';
+  const subscribe = yt + (yt.indexOf('?') === -1 ? '?' : '&') + 'sub_confirmation=1';
+  let host = '';
+  try { host = new URL(origin).host; } catch { host = shortUrl(origin); }
+
+  const items = PLATFORM_LINKS.map((entry) => {
+    let href = entry.href;
+    let shown = entry.shown;
+    let external = true;
+    if (entry.self) { href = base + '/'; shown = host; external = false; }
+    if (entry.youtube) { href = yt; shown = shortUrl(yt); }
+    return '<li><a href="' + esc(href) + '"' + (external ? ' target="_blank" rel="noopener"' : '') + '>' +
+      '<span class="ic" aria-hidden="true">' + LINK_ICONS[entry.icon] + '</span>' +
+      '<span class="tx"><b>' + esc(entry.label) + '</b>' + (shown ? '<span class="u">' + esc(shown) + '</span>' : '') + '</span>' +
+      '</a></li>';
+  }).join('');
+
+  const body =
+    topbar(site, base, '') +
+    '<main id="main"><div class="wrap"><div class="links-page">' +
+    '<span class="links-avatar" aria-hidden="true"><img src="' + base + '/portrait.jpg" alt="" width="96" height="96" onerror="this.remove()"></span>' +
+    '<h1>' + esc(name) + '</h1>' +
+    '<p class="links-sub">الفرق والمذاهب — كل الروابط الرسمية في مكان واحد</p>' +
+    '<a class="links-cta" href="' + esc(subscribe) + '" target="_blank" rel="noopener">' + YT_ICON + '<span>اشترك في قناة يوتيوب</span></a>' +
+    '<ul class="links-list">' + items + '</ul>' +
+    '<p class="links-foot">رابط واحد يجمع كل منصات الدكتور الرسمية — شاركه ليصل غيرك للدروس والكتب.</p>' +
+    '</div></div></main>' +
+    pageFoot(site, base, origin);
+
+  return pageHead({
+    site, base, origin, title, description, canonical,
+    image: origin + base + '/portrait.jpg',
+    imageAlt: name,
+    type: 'website'
+  }) + body;
+}
+
 function notFoundPage({ site, base, origin }) {
   const name = site.name || 'د/ حازم طه إسماعيل';
   const body =
@@ -1033,6 +1101,7 @@ function sitemapXml({ model, base, origin }) {
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     url('/', newest, '1.0') +
     url('/about', '', '0.5') +
+    url('/links', '', '0.8') +
     url('/books', '', '0.6') +
     url('/articles', '', '0.6') +
     model.seriesList.map((entry) => url('/series/' + entry.slug, '', '0.6')).join('') +
@@ -1118,6 +1187,9 @@ export async function hazemRoute(request, env, securityHeaders) {
   }
   if (path === '/about' || path === '/about/') {
     return new Response(request.method === 'HEAD' ? null : aboutPage(ctx), { status: 200, headers: html });
+  }
+  if (path === '/links' || path === '/links/') {
+    return new Response(request.method === 'HEAD' ? null : linksPage(ctx), { status: 200, headers: html });
   }
   const lessonMatch = LESSON_RE.exec(path);
   if (lessonMatch) {
