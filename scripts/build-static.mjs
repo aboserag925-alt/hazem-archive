@@ -123,12 +123,19 @@ async function main() {
   await save('_headers', [
     '/fonts/*',
     '  Cache-Control: public, max-age=2592000, immutable',
+    '/thumbs/*',
+    '  Cache-Control: public, max-age=2592000, immutable',
     '/books/*',
     '  Cache-Control: public, max-age=86400',
     '/*.css',
     '  Cache-Control: public, max-age=600',
     '/*',
     '  X-Content-Type-Options: nosniff',
+    '  Referrer-Policy: strict-origin-when-cross-origin',
+    '  X-Frame-Options: SAMEORIGIN',
+    '  Strict-Transport-Security: max-age=31536000; includeSubDomains',
+    '  Permissions-Policy: geolocation=(), microphone=(), camera=()',
+    "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'self'",
     ''
   ].join('\n'));
 

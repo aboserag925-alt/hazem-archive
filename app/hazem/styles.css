@@ -20,8 +20,8 @@ a{color:var(--navy); text-underline-offset:3px; text-decoration-color:rgba(0,41,
 a:hover{text-decoration-color:var(--gold); text-decoration-thickness:2px}
 img{max-width:100%}
 .wrap{max-width:1180px; margin:0 auto; padding:0 18px}
-.skip{position:absolute; inset-inline-start:-9999px}
-.skip:focus{inset-inline-start:12px; top:12px; background:var(--card); padding:8px 12px; border-radius:10px; z-index:60; border:1px solid var(--navy)}
+.skip{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0}
+.skip:focus{position:fixed; inset-inline-start:12px; top:12px; width:auto; height:auto; margin:0; padding:8px 12px; border-radius:10px; z-index:60; border:1px solid var(--navy); background:var(--card); overflow:visible; clip:auto}
 
 /* ===== الترويسة ===== */
 .topbar{position:sticky; top:0; z-index:30; background:rgba(255,255,255,.94); border-bottom:1px solid var(--line)}
@@ -126,6 +126,12 @@ img{max-width:100%}
 .about section{margin:26px 0 0; padding:18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--card)}
 .about section h2{font-family:'Noto Naskh Arabic',serif; font-size:18px; color:var(--navy); margin:0 0 10px; padding-inline-start:12px; border-inline-start:3px solid var(--gold); line-height:1.3}
 .about section p{margin:0; color:var(--muted); font-size:14.5px}
+.about section p + p{margin-top:10px}
+/* الهيدر ثابت أعلى الصفحة، فالمرساة تحتاج مسافة حتى لا يغطي مربع البحث */
+#archive, #series, #press{scroll-margin-top:125px}
+.contact-list{margin-top:22px; text-align:right}
+.contact-list .tx b{font-family:'Noto Naskh Arabic',serif}
+.contact-list .n{display:block; color:var(--muted); font-size:12.5px; line-height:1.7; margin-top:2px}
 .about-head .about-cta{margin:12px 0 0}
 .about-head .about-cta .btn{padding:8px 18px; font-size:13.5px}
 
@@ -225,63 +231,6 @@ footer .fine{font-size:12px; color:var(--muted)}
   .paper-index span{font-size:12px}
 }
 
-/* ---------- قسمان في صفحة المقالات: الصحفي + فهرس «دليل» ---------- */
-.articles-tabs{display:flex; gap:8px; flex-wrap:wrap; margin:16px 0 0}
-.articles-tabs a{border:1px solid var(--line-2); border-radius:999px; padding:6px 14px; font-size:13px; color:var(--navy); text-decoration:none; background:var(--card)}
-.articles-tabs a:hover{border-color:var(--gold); box-shadow:inset 0 -2px 0 var(--gold)}
 .articles-sec{margin:34px 0 0}
 .articles-sec>h2{font-family:'Noto Naskh Arabic',serif; font-size:clamp(19px,2.6vw,24px); color:var(--navy); margin:0 0 4px}
 .sec-lede{color:var(--muted); font-size:14px; margin:0}
-.daliel-tools{display:grid; gap:10px; margin:16px 0 0}
-.daliel-tools .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
-.select{appearance:none; border:1px solid var(--line-2); background:var(--card); color:var(--navy); border-radius:12px; padding:9px 12px; font-family:inherit; font-size:14px; max-width:100%}
-.select:focus{outline:none; border-color:var(--navy); box-shadow:0 0 0 3px rgba(0,41,107,.14)}
-.daliel-table{width:100%; border-collapse:collapse; margin:14px 0 0; font-size:14.5px}
-.daliel-table th{text-align:start; font-size:12.5px; font-weight:600; color:var(--muted); padding:8px 10px; border-bottom:1px solid var(--line-2); white-space:nowrap}
-.daliel-table td{padding:10px; border-bottom:1px dotted rgba(0,41,107,.14); vertical-align:top}
-.daliel-table tbody tr:hover{background:var(--tint)}
-.daliel-table .dt a{color:var(--navy); text-decoration:none; font-family:'Noto Naskh Arabic',serif; font-size:15.5px; line-height:1.7}
-.daliel-table .dt a:hover{text-decoration:underline; text-decoration-color:var(--gold)}
-.daliel-table .dt a::after{content:'↗'; font-size:11px; margin-inline-start:5px; color:var(--gold)}
-.daliel-table .ds{color:var(--navy-2); font-size:13px; line-height:1.6; max-width:190px}
-.daliel-table .dd{color:var(--muted); font-size:13px; white-space:nowrap; width:1%}
-.daliel-table .dnote{display:block; margin-top:5px; font-size:12.5px; color:var(--muted)}
-.daliel-table .dup{margin-top:6px; font-size:12.5px; color:var(--navy-2)}
-.daliel-table .dup summary{cursor:pointer; color:var(--navy-2); display:inline-block; padding:2px 0}
-.daliel-table .dup summary:hover{color:var(--navy); text-decoration:underline; text-decoration-color:var(--gold)}
-.daliel-table .dup ul{margin:6px 0 0; padding-inline-start:16px; display:grid; gap:5px}
-.daliel-table .dup a{color:var(--navy); text-decoration:none}
-.daliel-table .dup a:hover{text-decoration:underline; text-decoration-color:var(--gold)}
-.daliel-table .dup .dsec{color:var(--muted); margin-inline-start:7px; font-size:12px}
-@media(max-width:640px){
-  .daliel-table thead{display:none}
-  .daliel-table tbody tr{display:block; padding:11px 2px; border-bottom:1px solid var(--line-2)}
-  .daliel-table td{display:block; border:0; padding:0}
-  .daliel-table .dt a{font-size:15.5px}
-  .daliel-table .ds,.daliel-table .dd{display:inline-block; margin-top:5px; font-size:12.5px}
-  .daliel-table .ds::after{content:'·'; margin:0 7px; color:var(--muted)}
-}
-=======
-.source-channel{display:block;font-size:.82rem;color:#64748b;margin-top:.25rem}
-
-
-
-/* ===== صفحة الروابط /links ===== */
-.links-page{max-width:540px;margin:0 auto;padding:30px 0 10px;text-align:center}
-.links-avatar{display:block;width:96px;height:96px;margin:0 auto 14px;border-radius:50%;overflow:hidden;border:2px solid var(--gold);background:var(--paper-2)}
-.links-avatar img{width:100%;height:100%;object-fit:cover;display:block}
-.links-page h1{margin:0 0 6px;font-size:clamp(24px,5vw,30px);line-height:1.4;color:var(--navy);font-family:'Noto Naskh Arabic',serif}
-.links-sub{margin:0 0 22px;color:var(--muted);font-size:15.5px;line-height:1.8}
-.links-cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:14px 18px;margin:0 0 22px;border-radius:16px;background:var(--gold);color:#0B2450;text-decoration:none;font-weight:700;font-size:18px;border:1px solid rgba(0,41,107,.18)}
-.links-cta:hover{background:#FFD233;text-decoration:none}
-.links-cta .yt-ico{width:26px;height:26px}
-.links-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.links-list a{display:flex;align-items:center;gap:14px;min-height:64px;padding:12px 16px;border:1px solid var(--line-2);border-radius:16px;background:var(--card);text-decoration:none;color:var(--navy);text-align:right}
-.links-list a:hover{border-color:var(--gold);box-shadow:0 6px 18px rgba(0,41,107,.08);text-decoration:none}
-.links-list .ic{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--tint);color:var(--navy)}
-.links-list .ic svg{width:22px;height:22px}
-.links-list .tx{min-width:0}
-.links-list b{display:block;font-size:17px;line-height:1.5}
-.links-list .u{display:block;color:var(--muted);font-size:13px;line-height:1.6;word-break:break-word}
-.links-foot{margin:22px 0 0;color:var(--muted);font-size:13px;line-height:1.8}
-@media (max-width:420px){.links-list b{font-size:16px}}

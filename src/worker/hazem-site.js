@@ -22,13 +22,12 @@ export const HAZEM_BASE = '/hazem';
 const DATA_ASSET = '/hazem/archive.json';
 const SITE_ASSET = '/hazem/site.json';
 const ARTICLES_ASSET = '/hazem/articles.json';
-const DALIEL_ASSET = '/hazem/daliel.json';
 const ARTICLES_IMG_DIR = '/articles-img/';
 const PORTRAIT_ASSET = '/hazem/portrait.jpg';
 const ICON_ASSET = '/hazem/icon-192.png';
 const LESSON_RE = /^\/lesson\/(\d{1,9})\/?$/;
 const SERIES_RE = /^\/series\/([a-z0-9-]{2,40})\/?$/;
-const STATIC_ASSETS = new Set(['/styles.css', '/fonts.css', '/portrait.jpg', '/icon-192.png', '/favicon.png', '/archive.json']);
+const STATIC_ASSETS = new Set(['/styles.css', '/fonts.css', '/portrait.jpg', '/icon-192.png', '/favicon.png', '/favicon.ico', '/og-home.jpg', '/archive.json']);
 
 // أول قاعدة مطابقة (على العنوان المطبَّع) تحدّد سلسلة الحلقة. الترتيب مقصود:
 // «صيد القلم» قبل «نقد كتب»، و«النبي في عيون الشيعة» قبل «نقد كتب» لتداخل العناوين.
@@ -100,16 +99,6 @@ async function loadSite(env, origin) {
   return { videos: data.videos, site };
 }
 
-// مقالات الجريدة: ملف منفصل حتى لا يُحمَّل مع كل صفحة.
-async function loadDaliel(env, origin) {
-  const res = await readAsset(env, origin, DALIEL_ASSET);
-  if (!res) return { items: [] };
-  let doc = null;
-  try { doc = await res.json(); } catch { return { items: [] }; }
-  if (!doc || !Array.isArray(doc.items)) return { items: [] };
-  return doc;
-}
-
 async function loadArticles(env, origin) {
   const res = await readAsset(env, origin, ARTICLES_ASSET);
   if (!res) return { items: [] };
@@ -126,6 +115,34 @@ function seriesFor(normalizedTitle) {
   return null;
 }
 
+// كل صور الحلقات تُخزَّن مع الموقع نفسه تحت /thumbs/<معرف الفيديو>.jpg،
+// فلا يعتمد الموقع على أي سيرفر صور خارجي.
+function thumbFor(video) {
+  const yt = String((video && video.yt) || '');
+  const raw = String((video && (video.img || video.th)) || '');
+  if (raw && !/daliel\.net/i.test(raw)) return raw;
+  return yt ? '/thumbs/' + yt + '.jpg' : '';
+}
+
+// رابط مطلق للصورة: الوسوم الاجتماعية تحتاج عنوانًا كاملًا.
+function absUrl(value, origin, base) {
+  const raw = String(value || '').trim();
+  if (!raw) return origin + base + '/portrait.jpg';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return origin + (raw.charAt(0) === '/' ? '' : '/') + raw;
+}
+
+// أبعاد الصورة من اسم الملف، حتى تصح وسوم og:image بلا قراءة الملف.
+function imageDims(url) {
+  const u = String(url || '');
+  if (/\/maxresdefault\.jpg/.test(u) || /\/hq720\.jpg/.test(u)) return { w: 1280, h: 720 };
+  if (/\/sddefault\.jpg/.test(u)) return { w: 640, h: 480 };
+  if (/\/hqdefault\.jpg/.test(u)) return { w: 480, h: 360 };
+  if (/og-home\.jpg/.test(u)) return { w: 1200, h: 630 };
+  if (/portrait\.jpg/.test(u)) return { w: 512, h: 512 };
+  return null;
+}
+
 function buildModel(videos) {
   const items = videos.map((video) => {
     const titleNorm = normAr(video.t);
@@ -135,8 +152,10 @@ function buildModel(videos) {
       t: String(video.t || ''),
       d: String(video.d || ''),
       year: String(video.d || '').slice(0, 4),
-      img: String(video.img || video.th || ''),
-      th: String(video.th || ''),
+      img: thumbFor(video),
+      th: thumbFor(video),
+      iw: Number(video.iw) || 0,
+      ih: Number(video.ih) || 0,
       yt: video.yt ? String(video.yt) : '',
       source_channel: String(video.source_channel || ''),
       src: String(video.src || ''),
@@ -157,13 +176,14 @@ function buildModel(videos) {
 
 /* ============================ الهيكل العام ============================ */
 
-function pageHead({ site, base, origin, title, description, canonical, image, imageAlt, type, jsonLd, extraHead, noindex }) {
+function pageHead({ site, base, origin, title, description, canonical, image, imageWidth, imageHeight, imageAlt, type, jsonLd, extraHead, noindex }) {
   // معاينات المنصة بلا فهرسة تلقائيًا؛ أي نطاق حقيقي يُفهرس.
   if (noindex === undefined) {
     try { noindex = isPreviewHost(new URL(origin).hostname); } catch { noindex = false; }
   }
   const siteName = site.siteName || 'الموقع الرسمي للدكتور حازم طه إسماعيل';
-  const img = image || (origin + base + '/portrait.jpg');
+  const img = absUrl(image, origin, base);
+  const dims = (imageWidth && imageHeight) ? { w: imageWidth, h: imageHeight } : imageDims(img);
   return '<!doctype html><html lang="ar" dir="rtl"><head>' +
     '<meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -172,7 +192,8 @@ function pageHead({ site, base, origin, title, description, canonical, image, im
     '<link rel="canonical" href="' + esc(canonical) + '">' +
     '<meta name="robots" content="' + (noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large,max-snippet:-1') + '">' +
     '<meta name="theme-color" content="#F7F8FA">' +
-    '<link rel="icon" href="' + base + '/icon-192.png" type="image/png">' +
+    '<link rel="icon" href="' + base + '/favicon.ico" sizes="any">' +
+    '<link rel="icon" href="' + base + '/icon-192.png" type="image/png" sizes="192x192">' +
     '<link rel="apple-touch-icon" href="' + base + '/icon-192.png">' +
     '<link rel="stylesheet" href="' + base + '/fonts.css">' +
     '<link rel="stylesheet" href="' + base + '/styles.css">' +
@@ -185,7 +206,8 @@ function pageHead({ site, base, origin, title, description, canonical, image, im
     '<meta property="og:image" content="' + esc(img) + '">' +
     '<meta property="og:image:secure_url" content="' + esc(img) + '">' +
     '<meta property="og:image:alt" content="' + esc(imageAlt || site.name || siteName) + '">' +
-    (image && /daliel\.net/.test(img) ? '<meta property="og:image:width" content="1024"><meta property="og:image:height" content="576">' : '<meta property="og:image:width" content="512"><meta property="og:image:height" content="512">') +
+    '<meta property="og:image:type" content="image/jpeg">' +
+    (dims ? '<meta property="og:image:width" content="' + dims.w + '"><meta property="og:image:height" content="' + dims.h + '">' : '') +
     '<meta name="twitter:card" content="summary_large_image">' +
     '<meta name="twitter:title" content="' + esc(title) + '">' +
     '<meta name="twitter:description" content="' + esc(description) + '">' +
@@ -228,14 +250,15 @@ function topbar(site, base, active) {
 }
 
 function pageFoot(site, base, origin) {
-  const sourceUrl = (site.source && site.source.url) || '';
-  const sourceName = (site.source && site.source.name) || '';
+  const legal = [
+    ['/about', 'عن الشيخ'], ['/books', 'الكتب'], ['/articles', 'المقالات'],
+    ['/contact', 'تواصل'], ['/privacy', 'سياسة الخصوصية'], ['/terms', 'شروط الاستخدام'],
+    ['/sitemap.xml', 'خريطة الموقع']
+  ].map(([href, label]) => '<a href="' + base + href + '">' + label + '</a>').join(' · ');
   return '<footer><div class="wrap">' +
-    '<p>المصدر الأصلي للحلقات: ' + (sourceUrl ? '<a href="' + esc(sourceUrl) + '" rel="noopener nofollow" target="_blank">' + esc(sourceName) + '</a>' : esc(sourceName)) +
-    '</p>' +
     (site.youtube ? '<p class="foot-yt">' + ytButton(site) + '</p>' : '') +
-    '<p class="fine">الفيديوهات تُعرض من مصادرها الأصلية ولا تُعاد استضافتها. الحقوق محفوظة لأصحابها.</p>' +
-    '<p class="fine"><a href="' + base + '/about">عن الشيخ</a> · <a href="' + base + '/sitemap.xml">خريطة الموقع</a></p>' +
+    '<p class="fine">الفيديوهات تُعرض من قناته على يوتيوب ولا تُعاد استضافتها. الحقوق محفوظة لأصحابها.</p>' +
+    '<p class="fine">' + legal + '</p>' +
     '</div></footer>' +
     '</body></html>';
 }
@@ -248,7 +271,10 @@ function card(item, base) {
   return '<li class="card" data-t="' + esc(item.titleNorm) + '" data-y="' + esc(item.year) + '" data-s="' + esc(item.series ? item.series.slug : '') + '">' +
     '<a href="' + base + '/lesson/' + item.id + '">' +
     '<span class="thumb">' +
-    '<img src="' + esc(item.img) + '" alt="" loading="lazy" decoding="async" width="1024" height="576" onerror="this.style.visibility=\'hidden\'">' +
+    '<img src="' + esc(item.img) + '" alt="" loading="lazy" decoding="async" width="1024" height="576"' +
+    (item.yt
+      ? ' onerror="this.onerror=null;this.src=\'https://i.ytimg.com/vi/' + esc(item.yt) + '/hqdefault.jpg\'"'
+      : ' onerror="this.style.visibility=\'hidden\'"') + '>' +
     '<span class="play" aria-hidden="true"></span>' +
     '</span>' +
     '<span class="body"><span class="title">' + esc(item.t) + '</span>' +
@@ -312,55 +338,6 @@ const FILTER_SCRIPT = `
   var params = new URLSearchParams(location.search);
   var initial = params.get('q');
   if (initial && input) { input.value = initial; state.query = norm(initial); apply(); }
-})();
-`;
-
-const DALIEL_SCRIPT = `
-(function(){
-  var table = document.getElementById('daliel-table');
-  if (!table) return;
-  var rows = [].slice.call(table.querySelectorAll('tbody tr'));
-  var input = document.getElementById('dq');
-  var select = document.getElementById('ds');
-  var count = document.getElementById('dcount');
-  var empty = document.getElementById('dempty');
-  var state = { section: 'all', query: '' };
-  function norm(value){
-    return String(value || '')
-      .replace(/[\\u064B-\\u0652\\u0670\\u0640]/g, '')
-      .replace(/[\\u0623\\u0625\\u0622\\u0671]/g, '\\u0627').replace(/\\u0649/g, '\\u064A')
-      .replace(/\\u0624/g, '\\u0648').replace(/\\u0626/g, '\\u064A').replace(/\\u0629/g, '\\u0647')
-      .replace(/[^\\u0621-\\u064Aa-zA-Z0-9 ]/g, ' ')
-      .replace(/\\s+/g, ' ').trim().toLowerCase();
-  }
-  var totalLinks = 0;
-  for (var r = 0; r < rows.length; r++) {
-    var cell = rows[r].querySelector('.dt');
-    rows[r].dataset.t = norm(cell ? cell.textContent : '');
-    totalLinks += rows[r].querySelectorAll('.dt a').length;
-  }
-  function apply(){
-    var terms = state.query ? state.query.split(' ').filter(Boolean) : [];
-    var shown = 0, shownLinks = 0;
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i];
-      var sections = (row.dataset.s || '').split('|');
-      var ok = state.section === 'all' || sections.indexOf(state.section) !== -1;
-      if (ok && terms.length) {
-        var hay = row.dataset.t || '';
-        for (var j = 0; j < terms.length; j++) { if (hay.indexOf(terms[j]) === -1) { ok = false; break; } }
-      }
-      row.hidden = !ok;
-      if (ok) { shown++; shownLinks += row.querySelectorAll('.dt a').length; }
-    }
-    if (count) count.textContent = shown
-      ? ('يعرض ' + shown + ' من ' + rows.length + ' عنوانًا · ' + shownLinks + ' من ' + totalLinks + ' رابطًا')
-      : '';
-    if (empty) empty.hidden = shown !== 0;
-  }
-  if (input) input.addEventListener('input', function(){ state.query = norm(input.value); apply(); });
-  if (select) select.addEventListener('change', function(){ state.section = select.value; apply(); });
-  apply();
 })();
 `;
 
@@ -599,7 +576,9 @@ function homePage({ site, model, books, base, origin }) {
     title: siteName + ' — ' + (site.tagline || 'الموقع الرسمي'),
     description,
     canonical,
-    image: origin + base + '/portrait.jpg',
+    image: '/og-home.jpg',
+    imageWidth: 1200,
+    imageHeight: 630,
     imageAlt: name,
     type: 'website',
     jsonLd
@@ -687,6 +666,8 @@ function lessonPage({ site, model, item, base, origin }) {
     description,
     canonical,
     image: item.img,
+    imageWidth: item.iw || undefined,
+    imageHeight: item.ih || undefined,
     imageAlt: item.t,
     type: 'video.other',
     jsonLd
@@ -733,6 +714,8 @@ function seriesPage({ site, model, entry, base, origin }) {
     description,
     canonical,
     image: entry.items[0] ? entry.items[0].img : '',
+    imageWidth: entry.items[0] ? entry.items[0].iw : undefined,
+    imageHeight: entry.items[0] ? entry.items[0].ih : undefined,
     imageAlt: entry.name,
     type: 'website',
     jsonLd
@@ -882,66 +865,13 @@ function articleCard(article, base) {
     '</article>';
 }
 
-function dalielSection(daliel, base) {
-  const items = (daliel && Array.isArray(daliel.items) ? daliel.items : [])
-    .filter((item) => item && item.title && item.url);
-  if (!items.length) return '';
-  // الأحدث أولًا لو فيه تواريخ ISO؛ غير كده نسيب ترتيب الملف زي ما هو.
-  if (items.every((item) => /^\d{4}-\d{2}-\d{2}$/.test(String(item.date_iso || '')))) {
-    items.sort((a, b) => String(b.date_iso).localeCompare(String(a.date_iso)));
-  }
-  const sections = [];
-  for (const item of items) {
-    const name = item.section || 'غير مصنّف';
-    if (!sections.includes(name)) sections.push(name);
-  }
-  const links = items.reduce((sum, item) => sum + 1 + (Array.isArray(item.dup) ? item.dup.length : 0), 0);
-  const options = ['<option value="all">كل الأقسام</option>']
-    .concat(sections.map((name) => '<option value="' + esc(name) + '">' + esc(name) + '</option>'))
-    .join('');
-  const rows = items.map((item) => {
-    const section = item.section || 'غير مصنّف';
-    const dups = Array.isArray(item.dup) ? item.dup.filter((dup) => dup && dup.url) : [];
-    const group = [section].concat(dups.map((dup) => dup.section || 'غير مصنّف'));
-    return '<tr data-s="' + esc(group.join('|')) + '">' +
-      '<td class="dt"><a href="' + esc(item.url) + '" target="_blank" rel="noopener">' + esc(item.title) + '</a>' +
-      (item.note ? '<span class="dnote">' + esc(item.note) + '</span>' : '') +
-      (dups.length
-        ? '<details class="dup"><summary>نفس المقال منشور كمان (' + dups.length + ')</summary><ul>' +
-          dups.map((dup) => '<li><a href="' + esc(dup.url) + '" target="_blank" rel="noopener">' + esc(dup.title) + '</a>' +
-            (dup.section ? '<span class="dsec">' + esc(dup.section) + '</span>' : '') + '</li>').join('') +
-          '</ul></details>'
-        : '') +
-      '</td>' +
-      '<td class="ds">' + esc(section) + '</td>' +
-      '<td class="dd">' + esc(item.date || '') + '</td></tr>';
-  }).join('');
-  return '<section class="articles-sec" id="daliel">' +
-    '<h2>مقالات على موقع «دليل»</h2>' +
-    '<p class="sec-lede">فهرس مقالاته على موقع «دليل»: ' + items.length + ' عنوانًا و' + links + ' رابطًا، الأحدث أولًا. كل عنوان يفتح المقال على الموقع الأصلي في نافذة جديدة، ومن غير نسخ لنص المقال.</p>' +
-    '<div class="daliel-tools">' +
-    '<div class="search">' +
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
-    '<input id="dq" type="search" inputmode="search" placeholder="ابحث في عنوان المقال…" autocomplete="off" aria-label="بحث في عنوان المقال">' +
-    '</div>' +
-    '<div class="row"><label class="label" for="ds">القسم</label><select id="ds" class="select">' + options + '</select></div>' +
-    '</div>' +
-    '<table class="daliel-table" id="daliel-table"><thead><tr><th>العنوان</th><th>القسم</th><th>التاريخ</th></tr></thead>' +
-    '<tbody>' + rows + '</tbody></table>' +
-    '<p class="count" id="dcount"></p>' +
-    '<p class="empty" id="dempty" hidden>لا نتائج مطابقة.</p>' +
-    '<script>' + DALIEL_SCRIPT + '</script>' +
-    '</section>';
-}
-
-function articlesPage({ site, articles, daliel, base, origin }) {
+function articlesPage({ site, articles, base, origin }) {
   const name = site.name || 'د/ حازم طه إسماعيل';
   const items = (articles.items || []).slice();
-  const dalielHtml = dalielSection(daliel, base);
   const canonical = origin + base + '/articles';
   const description = items.length
-    ? 'مقالات ' + name + ': مقالات صحفية من «دفتر أحوال الروافض» بجريدة «هوت بلدي»، وفهرس مقالاته على موقع «دليل».'
-    : 'مقالات ' + name + ' في الصحافة وعلى موقع «دليل».';
+    ? 'مقالات ' + name + ': مقالات صحفية من «دفتر أحوال الروافض» بجريدة «هوت بلدي».'
+    : 'مقالات ' + name + ' في الصحافة.';
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -964,12 +894,7 @@ function articlesPage({ site, articles, daliel, base, origin }) {
         '<li><a href="#' + esc(item.slug) + '">' + esc(item.title) + '</a>' +
         '<span>' + esc(item.date || '') + '</span></li>').join('') + '</ul>'
     : '';
-  const tabs = (items.length || dalielHtml)
-    ? '<div class="articles-tabs">' +
-      (items.length ? '<a href="#press">مقالات صحفية</a>' : '') +
-      (dalielHtml ? '<a href="#daliel">مقالات على «دليل»</a>' : '') +
-      '</div>'
-    : '';
+  const tabs = '';
   const body =
     topbar(site, base, 'articles') +
     '<main id="main"><div class="wrap articles">' +
@@ -978,8 +903,8 @@ function articlesPage({ site, articles, daliel, base, origin }) {
     '<p class="eyebrow">في الصحافة وعلى الشبكة</p>' +
     '<h1>مقالات ' + esc(name) + '</h1>' +
     '<p class="lede">' + esc(items.length
-      ? 'مقالات نُشرت في جريدة «هوت بلدي» في عمود «دفتر أحوال الروافض»: تحت كل صورة نص المقال مستخرجًا منها، مع تصحيح الأخطاء الظاهرة في الطباعة. وتحتها فهرس مقالاته على موقع «دليل».'
-      : 'فهرس مقالاته على موقع «دليل».') + '</p>' +
+      ? 'مقالات نُشرت في جريدة «هوت بلدي» في عمود «دفتر أحوال الروافض»: تحت كل صورة نص المقال مستخرجًا منها، مع تصحيح الأخطاء الظاهرة في الطباعة.'
+      : 'تُضاف المقالات هنا فور توفرها.') + '</p>' +
     tabs +
     '</section>' +
     (items.length
@@ -989,7 +914,6 @@ function articlesPage({ site, articles, daliel, base, origin }) {
         items.map((item) => articleCard(item, base)).join('') +
         '</section>'
       : '<p class="empty">لا توجد مقالات صحفية منشورة بعد.</p>') +
-    dalielHtml +
     '</div></main>' +
     pageFoot(site, base, origin);
   return pageHead({
@@ -1072,6 +996,173 @@ function linksPage({ site, base, origin }) {
   }) + body;
 }
 
+/* ==================== صفحات السياسات والتواصل ==================== */
+
+const LEGAL_UPDATED = '20 ديسمبر 2026';
+
+// صفحة نصية بسيطة (خصوصية/شروط): أقسام عنوان + فقرات، بنفس شكل صفحة «عن الشيخ».
+function textPage({ site, base, origin, slug, title, description, eyebrow, lede, sections, extra }) {
+  const name = site.name || 'د/ حازم طه إسماعيل';
+  const canonical = origin + base + '/' + slug;
+  const body =
+    topbar(site, base, '') +
+    '<main id="main"><div class="wrap about">' +
+    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الرئيسية</a><span>/</span><span>' + esc(title) + '</span></nav>' +
+    '<section class="hero" style="padding-top:18px">' +
+    '<p class="eyebrow">' + esc(eyebrow) + '</p>' +
+    '<h1>' + esc(title) + '</h1>' +
+    '<p class="lede">' + esc(lede) + '</p>' +
+    '</section>' +
+    sections.map(([heading, paragraphs]) =>
+      '<section><h2>' + esc(heading) + '</h2>' +
+      paragraphs.map((paragraph) => '<p>' + esc(paragraph) + '</p>').join('') +
+      '</section>').join('') +
+    (extra || '') +
+    '<p class="fine" style="margin:18px 0 0">آخر تحديث: ' + LEGAL_UPDATED + '</p>' +
+    '</div></main>' +
+    pageFoot(site, base, origin);
+  return pageHead({
+    site, base, origin,
+    title: title + ' — ' + name,
+    description,
+    canonical,
+    type: 'website'
+  }) + body;
+}
+
+function privacyPage({ site, base, origin }) {
+  const name = site.name || 'د/ حازم طه إسماعيل';
+  return textPage({
+    site, base, origin,
+    slug: 'privacy',
+    title: 'سياسة الخصوصية',
+    eyebrow: 'الخصوصية',
+    lede: 'باختصار: موقع ' + name + ' لا يجمع منك أي بيانات شخصية، ولا فيه إعلانات ولا أدوات تتبع.',
+    description: 'سياسة خصوصية موقع ' + name + ': لا جمع لبيانات شخصية، لا تتبع إعلاني، وكيف يتعامل الموقع مع مشغل يوتيوب وبيانات الاستضافة.',
+    sections: [
+      ['لا نجمع بيانات شخصية', [
+        'الموقع لا يحتوي على نماذج تسجيل أو حسابات أو قوائم بريدية، ولا يطلب منك اسمك أو بريدك أو رقم هاتفك في أي خطوة.',
+        'لا نبيع أي بيانات ولا نشاركها مع أطراف أخرى؛ لأنه ببساطة لا توجد لدينا بيانات نشاركها.'
+      ]],
+      ['لا تتبع إعلاني', [
+        'لا توجد في الموقع إعلانات، ولا أدوات تحليل زوار، ولا بكسلات تتبع تابعة لشبكات إعلانية.',
+        'الموقع لا يضع ملفات تعريف ارتباط (كوكيز) من عنده.'
+      ]],
+      ['الفيديوهات من يوتيوب', [
+        'الحلقات تُعرض من خلال مشغل يوتيوب داخل الصفحة، ونستخدم نطاق youtube-nocookie.com لتقليل التتبع.',
+        'عند تشغيل فيديو قد تضع جوجل أو يوتيوب ملفات تعريف ارتباط أو تجمع بيانات عن المشاهدة وفق سياسة خصوصية جوجل، وهذا خارج نطاق سيطرتنا.',
+        'صور الحلقات (المصغرات) محفوظة على الموقع نفسه ولا تُطلب من أي موقع خارجي.'
+      ]],
+      ['بيانات الاستضافة', [
+        'الموقع مستضاف على شبكة Cloudflare، وهي تسجل بيانات تقنية أساسية عن الطلبات (مثل عنوان IP ونوع المتصفح ووقت الزيارة) لتشغيل الخدمة وحمايتها من الهجمات. لا نطّلع على هذه السجلات إلا عند الحاجة لمعالجة عطل أو هجوم.'
+      ]],
+      ['روابط لمواقع أخرى', [
+        'الموقع فيه روابط لحسابات الدكتور على يوتيوب وفيسبوك وتيك توك وتيليجرام. لكل من هذه المواقع سياسة خصوصية خاصة به، وننصح بمراجعتها.'
+      ]],
+      ['تغييرات على هذه السياسة', [
+        'إذا تغيّر شيء في طريقة عمل الموقع، تُحدَّث هذه الصفحة ويظهر تاريخ آخر تحديث في آخرها.'
+      ]]
+    ],
+    extra: '<section><h2>للتواصل</h2><p>أي سؤال عن الخصوصية تجده في صفحة <a href="' + base + '/contact">تواصل</a>.</p></section>'
+  });
+}
+
+function termsPage({ site, base, origin }) {
+  const name = site.name || 'د/ حازم طه إسماعيل';
+  return textPage({
+    site, base, origin,
+    slug: 'terms',
+    title: 'شروط الاستخدام',
+    eyebrow: 'الشروط',
+    lede: 'قواعد بسيطة لاستخدام موقع ' + name + '، وأهمها: المحتوى للدكتور، والاستخدام الشخصي غير التجاري متاح للجميع.',
+    description: 'شروط استخدام موقع ' + name + ': طبيعة الموقع، الملكية الفكرية للمحتوى، حدود إعادة النشر، وحالة المحتوى والروابط.',
+    sections: [
+      ['طبيعة الموقع', [
+        'الموقع يجمع حلقات الدكتور حازم طه إسماعيل ودروسه ومؤلفاته وروابط حساباته الرسمية، ويعرض الفيديوهات من قناته على يوتيوب دون إعادة استضافتها.'
+      ]],
+      ['استخدام الموقع', [
+        'تصفح الموقع ومشاهدة الحلقات وتحميل الكتب متاح للاستخدام الشخصي غير التجاري.',
+        'لا يجوز تعطيل الموقع أو محاولة اختراقه أو استخدامه بما يضر بالآخرين.'
+      ]],
+      ['الملكية الفكرية', [
+        'الحقوق في الحلقات والكتب والمقالات محفوظة للدكتور حازم طه إسماعيل أو لأصحابها.',
+        'لا يجوز إعادة نشر المحتوى تجاريًا، ولا إعادة استضافته، ولا تعديله ونشره باسم آخر.',
+        'الاقتباس للأغراض العلمية والدعوية مسموح مع الإشارة إلى المصدر.'
+      ]],
+      ['الكتب والملفات', [
+        'ملفات PDF للكتب متاحة للتحميل للاطلاع والاستفادة، ولا يجوز بيعها أو إعادة توزيعها تجاريًا.'
+      ]],
+      ['المحتوى مقدَّم كما هو', [
+        'نبذل جهدنا في دقة العناوين والتواريخ، لكن المحتوى يُقدَّم كما هو ودون ضمان.',
+        'قد تتوقف بعض الفيديوهات إذا حُذفت من يوتيوب أو تغيّرت إعداداتها، وقد تتغير الروابط دون إشعار.'
+      ]],
+      ['روابط خارجية', [
+        'الموقع يحيل إلى مواقع أخرى مثل يوتيوب وفيسبوك وتيك توك وتيليجرام، ولسنا مسؤولين عن محتواها أو سياساتها.'
+      ]],
+      ['تغييرات على الشروط', [
+        'قد تُحدَّث هذه الشروط عند إضافة خدمات جديدة، ويظهر تاريخ آخر تحديث في آخر الصفحة.'
+      ]]
+    ]
+  });
+}
+
+function contactPage({ site, base, origin }) {
+  const name = site.name || 'د/ حازم طه إسماعيل';
+  const yt = site.youtube || 'https://www.youtube.com/@drhazemtaha79';
+  const channels = [
+    {
+      label: 'قناة يوتيوب',
+      href: yt,
+      shown: shortUrl(yt),
+      icon: 'youtube',
+      note: 'التعليق على أي حلقة، أو رسالة عبر تبويب «المجتمع» في القناة.'
+    },
+    {
+      label: 'صفحة فيسبوك',
+      href: 'https://www.facebook.com/DrHazemTaha1',
+      shown: 'facebook.com/DrHazemTaha1',
+      icon: 'facebook',
+      note: 'الصفحة الرسمية للدكتور على فيسبوك، ومنها تُرسل الرسائل الخاصة.'
+    },
+    {
+      label: 'تيليجرام',
+      href: 'https://t.me/Sunnis9',
+      shown: 't.me/Sunnis9',
+      icon: 'telegram',
+      note: 'قناة الدكتور على تيليجرام، ومنها يمكن إرسال رسالة مباشرة.'
+    }
+  ];
+  const items = channels.map((entry) =>
+    '<li><a href="' + esc(entry.href) + '" target="_blank" rel="noopener">' +
+    '<span class="ic" aria-hidden="true">' + LINK_ICONS[entry.icon] + '</span>' +
+    '<span class="tx"><b>' + esc(entry.label) + '</b><span class="u">' + esc(entry.shown) + '</span>' +
+    (entry.note ? '<span class="n">' + esc(entry.note) + '</span>' : '') + '</span>' +
+    '</a></li>').join('');
+  const canonical = origin + base + '/contact';
+  const description = 'طرق التواصل مع ' + name + ': قناته على يوتيوب، وصفحته على فيسبوك، وقناته على تيليجرام.';
+  const body =
+    topbar(site, base, '') +
+    '<main id="main"><div class="wrap about">' +
+    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الرئيسية</a><span>/</span><span>تواصل</span></nav>' +
+    '<section class="hero" style="padding-top:18px">' +
+    '<p class="eyebrow">تواصل</p>' +
+    '<h1>تواصل مع ' + esc(name) + '</h1>' +
+    '<p class="lede">القنوات الرسمية للتواصل: قناة يوتيوب، وصفحة فيسبوك، وتيليجرام — وكلها تُدار من الدكتور وفريقه.</p>' +
+    '</section>' +
+    '<ul class="links-list contact-list">' + items + '</ul>' +
+    '<p class="fine" style="margin:18px 0 0">لأي استفسار عن المحتوى أو حقوق النشر، راسلنا عبر إحدى القناتين أعلاه، واذكر اسم الحلقة أو رابطها إن كان السؤال عنها.</p>' +
+    '<p class="fine" style="margin:10px 0 0">كل روابط الدكتور الرسمية في مكان واحد: <a href="' + base + '/links">صفحة الروابط</a>.</p>' +
+    '</div></main>' +
+    pageFoot(site, base, origin);
+  return pageHead({
+    site, base, origin,
+    title: 'تواصل — ' + name,
+    description,
+    canonical,
+    type: 'website'
+  }) + body;
+}
+
 function notFoundPage({ site, base, origin }) {
   const name = site.name || 'د/ حازم طه إسماعيل';
   const body =
@@ -1101,6 +1192,9 @@ function sitemapXml({ model, base, origin }) {
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     url('/', newest, '1.0') +
     url('/about', '', '0.5') +
+    url('/contact', '', '0.4') +
+    url('/privacy', '', '0.2') +
+    url('/terms', '', '0.2') +
     url('/links', '', '0.8') +
     url('/books', '', '0.6') +
     url('/articles', '', '0.6') +
@@ -1137,8 +1231,8 @@ export async function hazemRoute(request, env, securityHeaders) {
   };
 
   // أصول ثابتة تُخدم من مجلد الأرشيف نفسه (تعمل على الجذر أيضًا).
-  if (STATIC_ASSETS.has(path) || path === '/favicon.ico' || path.startsWith('/fonts/') || path.startsWith(BOOK_DIR) || path.startsWith(ARTICLES_IMG_DIR)) {
-    const assetPath = path === '/favicon.ico' ? '/hazem/favicon.png' : '/hazem' + path;
+  if (STATIC_ASSETS.has(path) || path.startsWith('/fonts/') || path.startsWith('/thumbs/') || path.startsWith(BOOK_DIR) || path.startsWith(ARTICLES_IMG_DIR)) {
+    const assetPath = '/hazem' + path;
     const asset = await readAsset(env, url.origin, assetPath);
     if (!asset) return new Response('Not found', { status: 404, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } });
     const responseHeaders = new Headers(asset.headers);
@@ -1179,14 +1273,20 @@ export async function hazemRoute(request, env, securityHeaders) {
     return new Response(request.method === 'HEAD' ? null : booksPage({ ...ctx, books }), { status: 200, headers: html });
   }
   if (path === '/articles' || path === '/articles/') {
-    const [articles, daliel] = await Promise.all([
-      loadArticles(env, url.origin),
-      loadDaliel(env, url.origin)
-    ]);
-    return new Response(request.method === 'HEAD' ? null : articlesPage({ ...ctx, articles, daliel }), { status: 200, headers: html });
+    const articles = await loadArticles(env, url.origin);
+    return new Response(request.method === 'HEAD' ? null : articlesPage({ ...ctx, articles }), { status: 200, headers: html });
   }
   if (path === '/about' || path === '/about/') {
     return new Response(request.method === 'HEAD' ? null : aboutPage(ctx), { status: 200, headers: html });
+  }
+  if (path === '/privacy' || path === '/privacy/') {
+    return new Response(request.method === 'HEAD' ? null : privacyPage(ctx), { status: 200, headers: html });
+  }
+  if (path === '/terms' || path === '/terms/') {
+    return new Response(request.method === 'HEAD' ? null : termsPage(ctx), { status: 200, headers: html });
+  }
+  if (path === '/contact' || path === '/contact/') {
+    return new Response(request.method === 'HEAD' ? null : contactPage(ctx), { status: 200, headers: html });
   }
   if (path === '/links' || path === '/links/') {
     return new Response(request.method === 'HEAD' ? null : linksPage(ctx), { status: 200, headers: html });

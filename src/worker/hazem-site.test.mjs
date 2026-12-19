@@ -47,7 +47,8 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     for (const video of data.videos) {
       assert.ok(Number.isInteger(video.id) && video.id > 0, 'id: ' + video.id);
       assert.ok(typeof video.t === 'string' && video.t.trim().length > 0, 'title: ' + video.id);
-      assert.match(video.img, /^https:\/\/(daliel\.net|i\.ytimg\.com)\//);
+      assert.match(video.img, /^\/thumbs\/[A-Za-z0-9_-]+\.jpg$/, 'صورة محلية: ' + video.id);
+      assert.ok(!/daliel/i.test(video.img), 'لا اعتماد على دليل: ' + video.id);
       if (video.d) assert.match(video.d, /^\d{4}-\d{2}-\d{2}$/);
       assert.ok(typeof video.source_channel === 'string' && video.source_channel.trim().length > 0, 'source_channel: ' + video.id);
       assert.ok(video.yt || /^https:\/\//.test(video.src), 'source: ' + video.id);
@@ -70,7 +71,9 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     assert.equal((html.match(/المصدر: قناة الندى الفضائية/g) || []).length, 16, 'تمييز فيديوهات قناة الندى');
     assert.ok(html.includes('<link rel="canonical" href="https://site.example/">'), 'canonical');
     assert.ok(html.includes('property="og:title"'), 'og:title');
-    assert.ok(html.includes('property="og:image" content="https://site.example/portrait.jpg"'), 'og:image');
+    assert.ok(html.includes('property="og:image" content="https://site.example/og-home.jpg"'), 'og:image');
+    assert.ok(html.includes('property="og:image:width" content="1200"'), 'عرض صورة المشاركة');
+    assert.ok(html.includes('property="og:image:height" content="630"'), 'ارتفاع صورة المشاركة');
     assert.ok(html.includes('name="twitter:card" content="summary_large_image"'), 'twitter card');
     assert.ok(html.includes('"@type":"WebSite"'), 'JSON-LD WebSite');
     assert.ok(html.includes('"@type":"Person"'), 'JSON-LD Person');
@@ -83,10 +86,10 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
   });
 
   it('لا أثر لهوية حارس ولا بانر العرض التجريبي', async () => {
-    const pages = ['', '/about', '/series/qala-shia', '/lesson/' + sample.id];
+    const pages = ['', '/about', '/series/qala-shia', '/lesson/' + sample.id, '/privacy', '/terms', '/contact'];
     for (const path of pages) {
       const html = await (await get(path)).text();
-      for (const forbidden of ['أهل الأثر', 'عرض تجريبي', 'غير منشور', 'horrass96', 'hero-featured', '#08251A', '#C9A227', '/icons/icon-192.png', 'الشيخ خالد الحارس']) {
+      for (const forbidden of ['أهل الأثر', 'عرض تجريبي', 'غير منشور', 'horrass96', 'hero-featured', '#08251A', '#C9A227', '/icons/icon-192.png', 'الشيخ خالد الحارس', 'daliel', 'دليل']) {
         assert.ok(!html.includes(forbidden), path + ' ما زال يحتوي: ' + forbidden);
       }
     }
@@ -103,7 +106,7 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
       assert.ok(html.includes('<title>'), 'title');
       assert.match(html, /<title>[^<]*<\/title>/);
       assert.ok(html.includes('name="description" content="'), 'description');
-      assert.ok(html.includes('property="og:image" content="' + video.img.replace(/&/g, '&amp;') + '"'), 'og:image للحلقة');
+      assert.ok(html.includes('property="og:image" content="https://site.example' + video.img + '"'), 'og:image للحلقة');
       assert.ok(html.includes('name="twitter:card" content="summary_large_image"'), 'twitter card');
       assert.ok(html.includes('property="og:type" content="video.other"'), 'og:type');
       assert.ok(html.includes('"@type":"VideoObject"'), 'VideoObject');
@@ -285,40 +288,78 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
   });
 
 
-  it('فهرس «دليل»: قسم ثانٍ بجدول ولينكات خارجية وبحث وفلترة', async () => {
-    const daliel = {
-      source: 'دليل',
-      items: [
-        { title: 'مقال أول', section: 'مقالات', date: '2019-05-01', url: 'https://daliel.net/a/1',
-          note: 'على الصفحة: «تعليق د/ حازم طه»',
-          dup: [{ title: 'مقال أول (نسخة تانية)', section: 'حوارات', url: 'https://daliel.net/a/1b' }] },
-        { title: 'مقال ثانٍ', section: 'حوارات', date: '2020-01-02', url: 'https://daliel.net/a/2' }
-      ]
-    };
-    const html = await (await get('/articles', envWith({ daliel }))).text();
-    assert.ok(html.includes('id="daliel"'), 'قسم دليل');
-    assert.ok(html.includes('مقالات على موقع «دليل»'), 'عنوان القسم');
-    assert.equal((html.match(/<tr data-s=/g) || []).length, 2, 'صفّان في الجدول');
-    assert.ok(html.includes('href="https://daliel.net/a/1" target="_blank" rel="noopener"'), 'لينك خارجي في تاب جديد');
-    assert.ok(html.includes('id="dq"'), 'مربع البحث بالعنوان');
-    assert.ok(html.includes('id="ds"') && html.includes('<option value="all">'), 'قائمة الأقسام');
-    assert.ok(html.includes('<option value="حوارات">'), 'اسم القسم زي ما هو في الملف');
-    assert.ok(html.includes('<details class="dup">'), 'تجميع المكرر تحت عنوان قابل للفتح');
-    assert.ok(html.includes('href="https://daliel.net/a/1b" target="_blank" rel="noopener"'), 'لينك النسخة التانية');
-    assert.ok(html.includes('class="dnote"'), 'ملاحظة الصفحة تحت العنوان');
-    assert.ok(html.includes('data-s="مقالات|حوارات"'), 'الصف بيتفلتر بقسمين');
-    assert.ok(html.includes('id="dcount"') && html.includes('id="dempty"'), 'عدّاد وحالة فراغ');
-    assert.ok(html.includes('href="#daliel"'), 'رابط القسم في أعلى الصفحة');
-
-    const empty = await (await get('/articles', envWith({ daliel: { items: [] } }))).text();
-    assert.ok(!empty.includes('id="daliel"'), 'القسم ما يظهرش من غير بيانات');
-    assert.ok(empty.includes('id="press"'), 'القسم الصحفي ظاهر');
-  });
-
   it('المسار غير الموجود يرجع 404 عربية', async () => {
     const r = await get('/not-a-page');
     assert.equal(r.status, 404);
     assert.ok((await r.text()).includes('الصفحة غير موجودة'));
+  });
+
+  it('صفحتا الخصوصية والشروط: عنوان ووصف وقسم أساسي وكانونيكال', async () => {
+    const cases = [
+      ['/privacy', 'سياسة الخصوصية', 'لا نجمع بيانات شخصية'],
+      ['/terms', 'شروط الاستخدام', 'الملكية الفكرية']
+    ];
+    for (const [path, title, heading] of cases) {
+      const r = await get(path);
+      assert.equal(r.status, 200, path);
+      const html = await r.text();
+      assert.ok(html.includes('<h1>' + title + '</h1>'), path + ': العنوان');
+      assert.ok(html.includes(heading), path + ': قسم أساسي');
+      assert.ok(html.includes('<link rel="canonical" href="https://site.example' + path + '">'), path + ': كانونيكال');
+      assert.ok(html.includes('name="description" content="'), path + ': وصف');
+      assert.ok(html.includes('name="robots" content="index,follow'), path + ': مفهرسة');
+      assert.ok(html.includes('id="main"'), path + ': محتوى');
+    }
+  });
+
+  it('صفحة التواصل: يوتيوب وفيسبوك وتيليجرام، وبلا أي بريد', async () => {
+    const html = await (await get('/contact')).text();
+    assert.ok(html.includes('https://www.youtube.com/@drhazemtaha79'), 'يوتيوب');
+    assert.ok(html.includes('https://www.facebook.com/DrHazemTaha1'), 'فيسبوك');
+    assert.ok(html.includes('https://t.me/Sunnis9'), 'تيليجرام');
+    assert.ok(!/mailto:/i.test(html), 'لا رابط بريد');
+    assert.ok(!/@[a-z0-9.-]+\.[a-z]{2,}/i.test(html), 'لا بريد إلكتروني في الصفحة');
+    assert.ok(html.includes('<link rel="canonical" href="https://site.example/contact">'), 'كانونيكال');
+  });
+
+  it('الصفحات الثلاث في تذييل كل صفحة وفي خريطة الموقع', async () => {
+    const home = await (await get('')).text();
+    for (const href of ['/privacy', '/terms', '/contact']) {
+      assert.ok(home.includes('href="' + href + '"'), 'تذييل: ' + href);
+    }
+    const xml = await (await get('/sitemap.xml')).text();
+    for (const slug of ['privacy', 'terms', 'contact']) {
+      assert.ok(xml.includes('<loc>https://site.example/' + slug + '</loc>'), 'خريطة الموقع: ' + slug);
+    }
+  });
+
+  it('ترويسات الأمان: HSTS وX-Frame-Options وCSP تسمح بمشغل يوتيوب', async () => {
+    const r = await get('/');
+    assert.match(r.headers.get('Strict-Transport-Security') || '', /max-age=31536000/);
+    assert.equal(r.headers.get('X-Frame-Options'), 'SAMEORIGIN');
+    const csp = r.headers.get('Content-Security-Policy') || '';
+    assert.match(csp, /frame-src[^;]*youtube-nocookie\.com/, 'مشغل يوتيوب مسموح');
+    assert.match(csp, /object-src 'none'/, 'لا كائنات مضمّنة');
+    assert.match(csp, /img-src[^;]*'self'/, 'الصور من الموقع');
+  });
+
+  it('كل صور الحلقات من الموقع نفسه، وfavicon.ico يعمل', async () => {
+    const home = await (await get('')).text();
+    assert.ok(home.includes('src="/thumbs/' + sample.yt + '.jpg"'), 'صورة محلية في الغلاف');
+    const thumb = await get('/thumbs/' + sample.yt + '.jpg');
+    assert.equal(thumb.status, 200, 'الصورة تُخدم من الموقع');
+    assert.ok((await thumb.arrayBuffer()).byteLength > 1000);
+    const ico = await get('/favicon.ico');
+    assert.equal(ico.status, 200, 'favicon.ico موجود');
+    const og = await get('/og-home.jpg');
+    assert.equal(og.status, 200, 'صورة المشاركة تُخدم');
+    const lesson = await (await get('/lesson/' + sample.id)).text();
+    assert.ok(lesson.includes('<link rel="icon" href="/favicon.ico"'), 'أيقونة الموقع في الصفحة');
+  });
+
+  it('المرساة #archive تترك مسافة للهيدر الثابت', async () => {
+    const css = await (await get('/styles.css')).text();
+    assert.match(css, /#archive[^{]*\{[^}]*scroll-margin-top:125px/, 'scroll-margin-top');
   });
 
   it('ملفات الأصول تُخدم من الجذر (تنسيقات وصورة)', async () => {
