@@ -78,7 +78,7 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     assert.ok(html.includes('"@type":"WebSite"'), 'JSON-LD WebSite');
     assert.ok(html.includes('"@type":"Person"'), 'JSON-LD Person');
     assert.ok(html.includes('SearchAction'), 'بحث في الموقع للفهرسة');
-    assert.ok(html.includes('href="/styles.css"'), 'ملف التنسيقات');
+    assert.match(html, /href="\/styles\.css\?v=[0-9a-z]+"/, 'ملف التنسيقات بنسخة محدّثة');
     // المعاينة على مضيف المنصة تُترك بلا فهرسة حتى لا تنافس دومين الشيخ؛
     // وعلى الدومين المخصص تصبح قابلة للفهرسة بنفس الكود (اختبار الدومين أدناه).
     assert.ok(html.includes('name="robots" content="index,follow'), 'النطاق الحقيقي مفهرس');

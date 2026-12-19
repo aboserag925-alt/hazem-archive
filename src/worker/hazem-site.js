@@ -27,6 +27,8 @@ const PORTRAIT_ASSET = '/hazem/portrait.jpg';
 const ICON_ASSET = '/hazem/icon-192.png';
 const LESSON_RE = /^\/lesson\/(\d{1,9})\/?$/;
 const SERIES_RE = /^\/series\/([a-z0-9-]{2,40})\/?$/;
+// نسخة أصول التنسيقات: تتغيّر مع كل تعديل حتى لا يبقى CSS قديم في كاش المتصفح.
+const ASSET_VERSION = '20261220a';
 const STATIC_ASSETS = new Set(['/styles.css', '/fonts.css', '/portrait.jpg', '/icon-192.png', '/favicon.png', '/favicon.ico', '/og-home.jpg', '/archive.json']);
 
 // أول قاعدة مطابقة (على العنوان المطبَّع) تحدّد سلسلة الحلقة. الترتيب مقصود:
@@ -195,8 +197,8 @@ function pageHead({ site, base, origin, title, description, canonical, image, im
     '<link rel="icon" href="' + base + '/favicon.ico" sizes="any">' +
     '<link rel="icon" href="' + base + '/icon-192.png" type="image/png" sizes="192x192">' +
     '<link rel="apple-touch-icon" href="' + base + '/icon-192.png">' +
-    '<link rel="stylesheet" href="' + base + '/fonts.css">' +
-    '<link rel="stylesheet" href="' + base + '/styles.css">' +
+    '<link rel="stylesheet" href="' + base + '/fonts.css?v=' + ASSET_VERSION + '">' +
+    '<link rel="stylesheet" href="' + base + '/styles.css?v=' + ASSET_VERSION + '">' +
     '<meta property="og:type" content="' + esc(type || 'website') + '">' +
     '<meta property="og:site_name" content="' + esc(siteName) + '">' +
     '<meta property="og:locale" content="ar_AR">' +
