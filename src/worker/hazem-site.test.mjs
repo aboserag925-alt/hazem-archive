@@ -400,3 +400,76 @@ describe('صفحة الروابط /links', () => {
     assert.ok(xml.includes('<loc>https://site.example/links</loc>'));
   });
 });
+
+describe('قسم حلقات القناة /videos', () => {
+  const yt = JSON.parse(fs.readFileSync(new URL('../../app/hazem/youtube.json', import.meta.url), 'utf8'));
+  const index = JSON.parse(fs.readFileSync(new URL('../../app/hazem/videos-index.json', import.meta.url), 'utf8'));
+
+  it('بيانات القناة: أرشيف كامل بلا تكرار وكل فيديو له اسم وتاريخ', () => {
+    assert.ok(yt.videos.length > 500, 'عدد الفيديوهات: ' + yt.videos.length);
+    assert.equal(new Set(yt.videos.map((v) => v.id)).size, yt.videos.length, 'لا معرفات مكررة');
+    for (const video of yt.videos) {
+      assert.ok(typeof video.t === 'string' && video.t.trim().length > 0, 'اسم: ' + video.id);
+      assert.match(video.d, /^\d{4}-\d{2}-\d{2}$/, 'تاريخ: ' + video.id);
+      assert.equal(video.img, '/thumbs/' + video.id + '.jpg', 'صورة محلية: ' + video.id);
+    }
+    assert.ok(yt.series.length >= 5, 'سلاسل القناة');
+    assert.equal(index.v.length, yt.videos.length, 'فهرس البحث مطابق للبيانات');
+    assert.equal(index.s.length, yt.series.length, 'أسماء السلاسل في الفهرس');
+  });
+
+  it('صفحة القناة: 60 كارتًا، بحث وفلاتر وترقيم، ورابط داخلي فقط', async () => {
+    const r = await get('/videos');
+    assert.equal(r.status, 200);
+    const html = await r.text();
+    assert.ok(html.includes('<h1>حلقات القناة</h1>'), 'العنوان');
+    const gridHtml = html.slice(html.indexOf('id="vgrid"'), html.indexOf('id="vempty"'));
+    assert.equal((gridHtml.match(/class="card"/g) || []).length, 60, 'ستون حلقة في الصفحة الأولى');
+    assert.ok(html.includes('id="vq"'), 'خانة البحث');
+    assert.ok(html.includes('data-kind="series"'), 'فلاتر السلاسل');
+    assert.ok(html.includes('id="vplayer-slot"'), 'مشغل داخل الصفحة');
+    assert.ok(html.includes('<div class="vplayer-frame" id="vplayer-slot"></div>'), 'المشغل فارغ حتى الضغط');
+    assert.equal((html.match(/youtube\.com\/watch/g) || []).length, 0, 'لا روابط مشاهدة خارجية');
+    assert.ok(html.includes('data-index="/videos-index.json'), 'فهرس البحث');
+    assert.ok(html.includes('<link rel="canonical" href="https://site.example/videos">'), 'canonical');
+    assert.ok(html.includes('"@type":"ItemList"'), 'JSON-LD');
+    assert.ok(html.includes('id="vpager"'), 'ترقيم الصفحات');
+    assert.ok(html.includes('href="/videos/2"'), 'رابط الصفحة التالية');
+  });
+
+  it('صفحة القناة الثانية: كانونيكال وعنوان خاص، وصفحة خارج النطاق 404', async () => {
+    const r = await get('/videos/2');
+    assert.equal(r.status, 200);
+    const html = await r.text();
+    assert.ok(html.includes('<link rel="canonical" href="https://site.example/videos/2">'), 'canonical');
+    assert.ok(html.includes('صفحة 2'), 'عنوان الصفحة');
+    const gridHtml = html.slice(html.indexOf('id="vgrid"'), html.indexOf('id="vempty"'));
+    assert.equal((gridHtml.match(/class="card"/g) || []).length, 60, 'ستون حلقة');
+    const missing = await get('/videos/999');
+    assert.equal(missing.status, 404);
+  });
+
+  it('حلقات القناة في خريطة الموقع وفي قائمة التنقل', async () => {
+    const xml = await (await get('/sitemap.xml')).text();
+    assert.ok(xml.includes('<loc>https://site.example/videos</loc>'), 'الصفحة الأولى');
+    assert.ok(xml.includes('<loc>https://site.example/videos/2</loc>'), 'الصفحة الثانية');
+    const home = await (await get('')).text();
+    assert.ok(home.includes('href="/videos"'), 'رابط في التنقل');
+  });
+
+  it('بلا بيانات قناة: الصفحة تعمل برسالة واضحة بدل أن تنكسر', async () => {
+    const env = {
+      HAZEM_HOSTS: '',
+      ASSETS: {
+        async fetch(req) {
+          const path = new URL(req.url).pathname;
+          if (path === '/hazem/youtube.json') return new Response('missing', { status: 404 });
+          return envWith().ASSETS.fetch(req);
+        }
+      }
+    };
+    const r = await get('/videos', env);
+    assert.equal(r.status, 200);
+    assert.ok((await r.text()).includes('لم تُحدَّث بيانات القناة بعد'));
+  });
+});
