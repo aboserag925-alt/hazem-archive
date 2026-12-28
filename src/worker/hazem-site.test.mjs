@@ -343,6 +343,25 @@ describe('أرشيف د/ حازم طه إسماعيل — النسخة الإن�
     assert.match(csp, /img-src[^;]*'self'/, 'الصور من الموقع');
   });
 
+  it('OneSignal: SDK وApp ID وزر اختياري وملف worker وCSP', async () => {
+    const r = await get('/');
+    const html = await r.text();
+    assert.ok(html.includes('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js'), 'OneSignal SDK v16');
+    assert.ok(html.includes('1cb7c57f-f933-41d3-8bc8-5a9518a447a6'), 'OneSignal App ID');
+    assert.ok(html.includes('data-onesignal-push'), 'زر تنبيهات الحلقات');
+    assert.ok(html.includes("serviceWorkerPath: '/OneSignalSDKWorker.js'"), 'مسار عامل الخدمة');
+    const csp = r.headers.get('Content-Security-Policy') || '';
+    assert.match(csp, /script-src[^;]*https:\/\/cdn\.onesignal\.com/, 'CSP تسمح بسكربت OneSignal');
+    assert.match(csp, /connect-src[^;]*https:\/\/\*\.onesignal\.com/, 'CSP تسمح باتصال OneSignal');
+    assert.match(csp, /worker-src 'self' blob:/, 'CSP تسمح بعامل الخدمة');
+    const worker = await get('/OneSignalSDKWorker.js');
+    assert.equal(worker.status, 200, 'ملف عامل الخدمة في الجذر');
+    assert.ok((await worker.text()).includes('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'), 'عامل خدمة OneSignal v16');
+    const buildStatic = fs.readFileSync(new URL('../../scripts/build-static.mjs', import.meta.url), 'utf8');
+    assert.match(buildStatic, /script-src[^"]*https:\/\/cdn\.onesignal\.com/, 'CSP البناء الثابت تسمح بسكربت OneSignal');
+    assert.match(buildStatic, /worker-src 'self' blob:/, 'CSP البناء الثابت تسمح بعامل الخدمة');
+  });
+
   it('كل صور الحلقات من الموقع نفسه، وfavicon.ico يعمل', async () => {
     const home = await (await get('')).text();
     assert.ok(home.includes('src="/thumbs/' + sample.yt + '.jpg"'), 'صورة محلية في الغلاف');

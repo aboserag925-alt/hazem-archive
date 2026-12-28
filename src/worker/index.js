@@ -11,12 +11,13 @@ import { hazemRoute } from './hazem-site.js';
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://cdn.onesignal.com",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://i.ytimg.com",
+  "img-src 'self' data: https://i.ytimg.com https://onesignal.com https://*.onesignal.com",
   "font-src 'self'",
-  'frame-src https://www.youtube-nocookie.com https://www.youtube.com',
-  "connect-src 'self'",
+  'frame-src https://www.youtube-nocookie.com https://www.youtube.com https://onesignal.com https://*.onesignal.com https://*.os.tc',
+  "connect-src 'self' https://onesignal.com https://*.onesignal.com",
+  "worker-src 'self' blob:",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",

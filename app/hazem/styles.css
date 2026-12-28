@@ -140,6 +140,12 @@ footer{border-top:1px solid var(--line); margin-top:48px; padding:24px 0 36px; c
 footer .wrap{display:grid; gap:6px}
 footer a{color:var(--navy)}
 footer .fine{font-size:12px; color:var(--muted)}
+footer .foot-push{margin:4px 0 2px}
+.push-btn{font:inherit; font-size:13px; line-height:1.2; color:var(--navy); background:#fff; border:1px solid var(--line); border-radius:999px; padding:8px 16px; cursor:pointer; display:inline-flex; align-items:center; gap:6px}
+.push-btn:hover{border-color:var(--navy)}
+.push-btn:focus-visible{outline:2px solid var(--navy); outline-offset:2px}
+.push-btn.on{background:var(--navy); color:#fff; border-color:var(--navy); cursor:default}
+
 
 @media(max-width:560px){
   .grid{grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); gap:12px}
