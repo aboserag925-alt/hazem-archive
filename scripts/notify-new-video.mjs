@@ -145,6 +145,12 @@ async function main() {
   let body = null;
   try { body = JSON.parse(text); } catch { body = { raw: text }; }
   if (!res.ok || !body || !body.id) {
+    const errors = body && Array.isArray(body.errors) ? body.errors.join(' | ') : '';
+    // لا مشتركين بعد (أو الاشتراك المطلوب غير موجود): مش خطأ في الإعداد، بنستنى المرة الجاية.
+    if (res.ok && /not subscribed/i.test(errors)) {
+      console.log('مفيش مشتركين مطابقين دلوقتي (' + errors + ') — لم يُسجَّل إرسال، وهيُعاد المحاولة في التشغيل القادم.');
+      return;
+    }
     throw new Error('فشل الإرسال (' + res.status + '): ' + text.slice(0, 500));
   }
 
