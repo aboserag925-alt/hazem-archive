@@ -29,7 +29,7 @@ const ICON_ASSET = '/hazem/icon-192.png';
 const LESSON_RE = /^\/lesson\/(\d{1,9})\/?$/;
 const SERIES_RE = /^\/series\/([a-z0-9-]{2,40})\/?$/;
 // نسخة أصول التنسيقات: تتغيّر مع كل تعديل حتى لا يبقى CSS قديم في كاش المتصفح.
-const ASSET_VERSION = '20261228a';
+const ASSET_VERSION = '20261228b';
 const STATIC_ASSETS = new Set(['/styles.css', '/fonts.css', '/portrait.jpg', '/icon-192.png', '/favicon.png', '/favicon.ico', '/og-home.jpg', '/archive.json', '/videos-index.json']);
 
 // أول قاعدة مطابقة (على العنوان المطبَّع) تحدّد سلسلة الحلقة. الترتيب مقصود:

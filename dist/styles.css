@@ -297,8 +297,11 @@ footer .fine{font-size:12px; color:var(--muted)}
 .card .vopen:hover .title{color:var(--navy)}
 
 /* صف شرائح السلاسل: يلتف على الديسكتوب، ويسحب أفقيًا على الموبايل */
-.chips-row{align-items:center}
-.chips-scroll{display:flex; gap:6px; flex-wrap:wrap; min-width:0; flex:1 1 auto}
+.toolbar{min-width:0}
+.filters{min-width:0}
+.filters .row{min-width:0}
+.chips-row{align-items:center; min-width:0}
+.chips-scroll{display:flex; gap:6px; flex-wrap:wrap; min-width:0; flex:1 1 0%; max-width:100%}
 .chips-scroll::-webkit-scrollbar{display:none}
 .chips-scroll .chip{flex:0 0 auto}
 @media(max-width:700px){
