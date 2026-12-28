@@ -29,8 +29,8 @@ const ICON_ASSET = '/hazem/icon-192.png';
 const LESSON_RE = /^\/lesson\/(\d{1,9})\/?$/;
 const SERIES_RE = /^\/series\/([a-z0-9-]{2,40})\/?$/;
 // نسخة أصول التنسيقات: تتغيّر مع كل تعديل حتى لا يبقى CSS قديم في كاش المتصفح.
-const ASSET_VERSION = '20261228b';
-const STATIC_ASSETS = new Set(['/styles.css', '/fonts.css', '/portrait.jpg', '/icon-192.png', '/favicon.png', '/favicon.ico', '/og-home.jpg', '/archive.json', '/videos-index.json']);
+const ASSET_VERSION = '20261228c';
+const STATIC_ASSETS = new Set(['/styles.css', '/fonts.css', '/portrait.jpg', '/icon-192.png', '/favicon.png', '/favicon.ico', '/og-home.jpg', '/archive.json', '/videos-index.json', '/OneSignalSDKWorker.js']);
 
 // أول قاعدة مطابقة (على العنوان المطبَّع) تحدّد سلسلة الحلقة. الترتيب مقصود:
 // «صيد القلم» قبل «نقد كتب»، و«النبي في عيون الشيعة» قبل «نقد كتب» لتداخل العناوين.
@@ -253,6 +253,45 @@ function topbar(site, base, active) {
     '</div></header>';
 }
 
+/* تنبيهات الحلقات (OneSignal Web Push): زر اختياري في الفوتر — لا نطلب إذن الزائر إلا بضغطه هو. */
+const ONESIGNAL_APP_ID = '1cb7c57f-f933-41d3-8bc8-5a9518a447a6';
+
+function pushButton() {
+  return '<p class="foot-push">' +
+    '<button type="button" class="push-btn" data-onesignal-push hidden aria-pressed="false">تنبيهات الحلقات</button>' +
+    '</p>';
+}
+
+const PUSH_SCRIPT = `
+(function(){
+  var btn = document.querySelector('[data-onesignal-push]');
+  if (!btn) return;
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  window.OneSignalDeferred.push(async function (OneSignal) {
+    try {
+      await OneSignal.init({
+        appId: '${ONESIGNAL_APP_ID}',
+        notifyButton: { enable: false },
+        promptOptions: { slidedown: { enabled: false, prompts: [] }, native: { enabled: false } },
+        serviceWorkerPath: '/OneSignalSDKWorker.js'
+      });
+    } catch (e) { return; }
+    btn.hidden = false;
+    function paint(){
+      var on = !!(OneSignal.Notifications && OneSignal.Notifications.permission);
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = on ? 'تنبيهات الحلقات مفعّلة' : 'تنبيهات الحلقات';
+    }
+    paint();
+    btn.addEventListener('click', async function(){
+      try { await OneSignal.Notifications.requestPermission(); } catch (e) {}
+      paint();
+    });
+  });
+})();
+`;
+
 function pageFoot(site, base, origin) {
   const legal = [
     ['/about', 'عن الشيخ'], ['/videos', 'حلقات القناة'], ['/books', 'الكتب'], ['/articles', 'المقالات'],
@@ -261,9 +300,12 @@ function pageFoot(site, base, origin) {
   ].map(([href, label]) => '<a href="' + base + href + '">' + label + '</a>').join(' · ');
   return '<footer><div class="wrap">' +
     (site.youtube ? '<p class="foot-yt">' + ytButton(site) + '</p>' : '') +
+    pushButton() +
     '<p class="fine">الفيديوهات تُعرض من قناته على يوتيوب ولا تُعاد استضافتها. الحقوق محفوظة لأصحابها.</p>' +
     '<p class="fine">' + legal + '</p>' +
     '</div></footer>' +
+    '<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>' +
+    '<script>' + PUSH_SCRIPT + '</script>' +
     '</body></html>';
 }
 

@@ -1,0 +1,43 @@
+name: Notify new episode
+
+# يرسل تنبيه بوش عبر OneSignal عند ظهور حلقة جديدة في كاش يوتيوب بالموقع.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: notify-new-video
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Send push for the newest episode
+        env:
+          ONESIGNAL_REST_API_KEY: ${{ secrets.ONESIGNAL_REST_API_KEY }}
+          ONESIGNAL_APP_ID: ${{ vars.ONESIGNAL_APP_ID || '1cb7c57f-f933-41d3-8bc8-5a9518a447a6' }}
+          SITE_ORIGIN: ${{ vars.SITE_ORIGIN || 'https://drhazem.horrass96.com' }}
+        run: node scripts/notify-new-video.mjs
+
+      - name: Commit the new state
+        run: |
+          if [ -z "$(git status --porcelain state/notify-state.json)" ]; then
+            echo "لا تغيير في الحالة."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/notify-state.json
+          git commit -m "تحديث حالة تنبيهات الحلقات"
+          git push
