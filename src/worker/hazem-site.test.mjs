@@ -403,15 +403,20 @@ describe('صفحة الروابط /links', () => {
     for (const href of [
       'https://www.youtube.com/@drhazemtaha79',
       'https://www.facebook.com/DrHazemTaha1',
+      'https://daliel.net',
+      'https://hazem-archive.pages.dev'
+    ]) {
+      assert.ok(html.includes('href="' + href + '"'), 'رابط: ' + href);
+    }
+    for (const removed of [
       'https://www.facebook.com/Hazem.Taha.Esmaeil',
       'https://www.tiktok.com/@dr.hazem_taha_ismail',
       'https://t.me/Sunnis9'
     ]) {
-      assert.ok(html.includes('href="' + href + '"'), 'رابط: ' + href);
+      assert.ok(!html.includes(removed), 'رابط غير موثق محذوف: ' + removed);
     }
     assert.ok(html.includes('<a href="/"'), 'رابط الموقع نفسه');
     assert.ok(!/kw\.ai/i.test(html), 'لا كواي');
-    assert.ok(!/pages\.dev/i.test(html), 'لا دومين معاينة');
   });
 
   it('/links داخل خريطة الموقع', async () => {

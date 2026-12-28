@@ -29,7 +29,7 @@ const ICON_ASSET = '/hazem/icon-192.png';
 const LESSON_RE = /^\/lesson\/(\d{1,9})\/?$/;
 const SERIES_RE = /^\/series\/([a-z0-9-]{2,40})\/?$/;
 // نسخة أصول التنسيقات: تتغيّر مع كل تعديل حتى لا يبقى CSS قديم في كاش المتصفح.
-const ASSET_VERSION = '20261228c';
+const ASSET_VERSION = '20261228d';
 const STATIC_ASSETS = new Set(['/styles.css', '/fonts.css', '/portrait.jpg', '/icon-192.png', '/favicon.png', '/favicon.ico', '/og-home.jpg', '/archive.json', '/videos-index.json', '/OneSignalSDKWorker.js']);
 
 // أول قاعدة مطابقة (على العنوان المطبَّع) تحدّد سلسلة الحلقة. الترتيب مقصود:
@@ -1403,6 +1403,8 @@ const LINK_ICONS = {
   globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/></svg>',
   youtube: YT_ICON,
   facebook: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.6 21v-7.1h2.4l.4-2.8h-2.8V9.3c0-.8.2-1.4 1.4-1.4h1.5V5.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2h-2.4v2.8h2.4V21z"/></svg>',
+  dalil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5.5C10.3 4.2 7.9 3.8 4.5 4v13.5c3.4-.2 5.8.2 7.5 1.5 1.7-1.3 4.1-1.7 7.5-1.5V4c-3.4-.2-5.8.2-7.5 1.5z"/><path d="M12 5.5V19"/></svg>',
+  archive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2"/><path d="M5.5 9v9.2A1.8 1.8 0 0 0 7.3 20h9.4a1.8 1.8 0 0 0 1.8-1.8V9"/><path d="M9.8 13h4.4"/></svg>',
   tiktok: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.6 3.2c.4 2.2 1.9 3.7 4.1 3.9v2.7c-1.5.1-2.9-.4-4.1-1.3v6.2a5.4 5.4 0 1 1-5.4-5.4c.3 0 .6 0 .9.1v2.8a2.6 2.6 0 1 0 1.8 2.5V3.2z"/></svg>',
   telegram: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 4.3 2.9 11.5c-.9.3-.9 1.5 0 1.8l4.5 1.5 1.7 5.1c.2.7 1.1.9 1.6.3l2.4-2.6 4.6 3.4c.7.5 1.6.1 1.8-.7l3-14.5c.2-.9-.7-1.6-1.5-1.3zM9.4 14.2l8.2-6.2-6.4 7z"/></svg>'
 };
@@ -1413,9 +1415,8 @@ const PLATFORM_LINKS = [
   { label: 'الموقع الرسمي', icon: 'globe', self: true },
   { label: 'قناة يوتيوب', icon: 'youtube', youtube: true },
   { label: 'صفحة فيسبوك', icon: 'facebook', href: 'https://www.facebook.com/DrHazemTaha1', shown: 'facebook.com/DrHazemTaha1' },
-  { label: 'فيسبوك — صفحة تانية', icon: 'facebook', href: 'https://www.facebook.com/Hazem.Taha.Esmaeil', shown: 'facebook.com/Hazem.Taha.Esmaeil' },
-  { label: 'تيك توك', icon: 'tiktok', href: 'https://www.tiktok.com/@dr.hazem_taha_ismail', shown: 'tiktok.com/@dr.hazem_taha_ismail' },
-  { label: 'تيليجرام', icon: 'telegram', href: 'https://t.me/Sunnis9', shown: 't.me/Sunnis9' }
+  { label: 'منصة دليل', icon: 'dalil', href: 'https://daliel.net', shown: 'daliel.net' },
+  { label: 'الأرشيف الاحتياطي', icon: 'archive', href: 'https://hazem-archive.pages.dev', shown: 'hazem-archive.pages.dev' }
 ];
 
 function shortUrl(value) {
@@ -1440,8 +1441,9 @@ function linksPage({ site, base, origin }) {
     if (entry.self) { href = base + '/'; shown = host; external = false; }
     if (entry.youtube) { href = yt; shown = shortUrl(yt); }
     return '<li><a href="' + esc(href) + '"' + (external ? ' target="_blank" rel="noopener"' : '') + '>' +
-      '<span class="ic" aria-hidden="true">' + LINK_ICONS[entry.icon] + '</span>' +
+      '<span class="ic ic-' + entry.icon + '" aria-hidden="true">' + LINK_ICONS[entry.icon] + '</span>' +
       '<span class="tx"><b>' + esc(entry.label) + '</b>' + (shown ? '<span class="u">' + esc(shown) + '</span>' : '') + '</span>' +
+      '<span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5-6 6.5 6 6.5"/></svg></span>' +
       '</a></li>';
   }).join('');
 

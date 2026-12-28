@@ -246,24 +246,31 @@ footer .foot-push{margin:4px 0 2px}
 
 
 /* ===== صفحة الروابط /links ===== */
-.links-page{max-width:540px;margin:0 auto;padding:30px 0 10px;text-align:center}
-.links-avatar{display:block;width:96px;height:96px;margin:0 auto 14px;border-radius:50%;overflow:hidden;border:2px solid var(--gold);background:var(--paper-2)}
+.links-page{max-width:480px;margin:0 auto;padding:22px 0 8px;text-align:center}
+.links-avatar{display:block;width:80px;height:80px;margin:0 auto 10px;border-radius:50%;overflow:hidden;border:2px solid var(--gold);background:var(--paper-2)}
 .links-avatar img{width:100%;height:100%;object-fit:cover;display:block}
-.links-page h1{margin:0 0 6px;font-size:clamp(24px,5vw,30px);line-height:1.4;color:var(--navy);font-family:'Noto Naskh Arabic',serif}
-.links-sub{margin:0 0 22px;color:var(--muted);font-size:15.5px;line-height:1.8}
-.links-cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:14px 18px;margin:0 0 22px;border-radius:16px;background:var(--gold);color:#0B2450;text-decoration:none;font-weight:700;font-size:18px;border:1px solid rgba(0,41,107,.18)}
+.links-page h1{margin:0 0 4px;font-size:clamp(22px,5vw,27px);line-height:1.4;color:var(--navy);font-family:'Noto Naskh Arabic',serif}
+.links-sub{margin:0 0 16px;color:var(--muted);font-size:14px;line-height:1.7}
+.links-cta{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 14px;margin:0 0 16px;border-radius:13px;background:var(--gold);color:#0B2450;text-decoration:none;font-weight:700;font-size:16px;border:1px solid rgba(0,41,107,.18);box-shadow:0 4px 14px rgba(253,197,0,.28)}
 .links-cta:hover{background:#FFD233;text-decoration:none}
-.links-cta .yt-ico{width:26px;height:26px}
-.links-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.links-list a{display:flex;align-items:center;gap:14px;min-height:64px;padding:12px 16px;border:1px solid var(--line-2);border-radius:16px;background:var(--card);text-decoration:none;color:var(--navy);text-align:right}
-.links-list a:hover{border-color:var(--gold);box-shadow:0 6px 18px rgba(0,41,107,.08);text-decoration:none}
-.links-list .ic{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--tint);color:var(--navy)}
-.links-list .ic svg{width:22px;height:22px}
+.links-cta .yt-ico{width:22px;height:22px}
+.links-list{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.links-list a{display:flex;align-items:center;gap:11px;min-height:54px;padding:8px 12px;border:1px solid var(--line);border-radius:13px;background:var(--card);text-decoration:none;color:var(--navy);text-align:right;box-shadow:0 1px 4px rgba(0,41,107,.05);transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
+.links-list a:hover{border-color:var(--gold);box-shadow:0 6px 16px rgba(0,41,107,.10);transform:translateY(-1px);text-decoration:none}
+.links-list .ic{flex:0 0 36px;width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:var(--tint);color:var(--navy)}
+.links-list .ic svg{width:20px;height:20px}
+.links-list .ic-globe{background:#EEF3FB;color:#0A3C86}
+.links-list .ic-youtube{background:#FDECEC;color:#D22B2B}
+.links-list .ic-facebook{background:#E8F0FE;color:#1877F2}
+.links-list .ic-dalil{background:#E6F4FB;color:#0284C7}
+.links-list .ic-archive{background:#FFF6D6;color:#8A6D00}
 .links-list .tx{min-width:0}
-.links-list b{display:block;font-size:17px;line-height:1.5}
-.links-list .u{display:block;color:var(--muted);font-size:13px;line-height:1.6;word-break:break-word}
-.links-foot{margin:22px 0 0;color:var(--muted);font-size:13px;line-height:1.8}
-@media (max-width:420px){.links-list b{font-size:16px}}
+.links-list b{display:block;font-size:15.5px;line-height:1.45}
+.links-list .u{display:block;color:var(--muted);font-size:12px;line-height:1.5;word-break:break-word;direction:ltr;text-align:right}
+.links-list .go{margin-inline-start:auto;flex:0 0 auto;display:grid;place-items:center;color:rgba(0,41,107,.35)}
+.links-list .go svg{width:16px;height:16px}
+.links-foot{margin:16px 0 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+@media (max-width:420px){.links-list b{font-size:15px}}
 
 /* ===== صفحة التواصل /contact ===== */
 .contact-list{margin-top:22px; text-align:right}
