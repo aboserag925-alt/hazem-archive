@@ -21,6 +21,7 @@
 export const HAZEM_BASE = '/hazem';
 const DATA_ASSET = '/hazem/archive.json';
 const SITE_ASSET = '/hazem/site.json';
+const YOUTUBE_ASSET = '/hazem/youtube.json';
 const ARTICLES_ASSET = '/hazem/articles.json';
 const ARTICLES_IMG_DIR = '/articles-img/';
 const PORTRAIT_ASSET = '/hazem/portrait.jpg';
@@ -28,8 +29,8 @@ const ICON_ASSET = '/hazem/icon-192.png';
 const LESSON_RE = /^\/lesson\/(\d{1,9})\/?$/;
 const SERIES_RE = /^\/series\/([a-z0-9-]{2,40})\/?$/;
 // نسخة أصول التنسيقات: تتغيّر مع كل تعديل حتى لا يبقى CSS قديم في كاش المتصفح.
-const ASSET_VERSION = '20261220a';
-const STATIC_ASSETS = new Set(['/styles.css', '/fonts.css', '/portrait.jpg', '/icon-192.png', '/favicon.png', '/favicon.ico', '/og-home.jpg', '/archive.json']);
+const ASSET_VERSION = '20261228a';
+const STATIC_ASSETS = new Set(['/styles.css', '/fonts.css', '/portrait.jpg', '/icon-192.png', '/favicon.png', '/favicon.ico', '/og-home.jpg', '/archive.json', '/videos-index.json']);
 
 // أول قاعدة مطابقة (على العنوان المطبَّع) تحدّد سلسلة الحلقة. الترتيب مقصود:
 // «صيد القلم» قبل «نقد كتب»، و«النبي في عيون الشيعة» قبل «نقد كتب» لتداخل العناوين.
@@ -242,6 +243,7 @@ function topbar(site, base, active) {
     '</a>' +
     '<nav class="nav" aria-label="التنقل">' +
     link(base + '/#archive', 'الحلقات', 'archive') +
+    link(base + '/videos', 'القناة', 'videos') +
     link(base + '/#series', 'السلاسل', 'series') +
     link(base + '/books', 'كتب', 'books') +
     link(base + '/articles', 'مقالات', 'articles') +
@@ -253,7 +255,7 @@ function topbar(site, base, active) {
 
 function pageFoot(site, base, origin) {
   const legal = [
-    ['/about', 'عن الشيخ'], ['/books', 'الكتب'], ['/articles', 'المقالات'],
+    ['/about', 'عن الشيخ'], ['/videos', 'حلقات القناة'], ['/books', 'الكتب'], ['/articles', 'المقالات'],
     ['/contact', 'تواصل'], ['/privacy', 'سياسة الخصوصية'], ['/terms', 'شروط الاستخدام'],
     ['/sitemap.xml', 'خريطة الموقع']
   ].map(([href, label]) => '<a href="' + base + href + '">' + label + '</a>').join(' · ');
@@ -349,6 +351,16 @@ function chipsRow(kind, label, entries, activeValue) {
       '<button type="button" class="chip" data-kind="' + kind + '" data-value="' + esc(entry.value) + '" aria-pressed="' +
       (entry.value === activeValue ? 'true' : 'false') + '">' + esc(entry.label) + '</button>').join('') +
     '</div>';
+}
+
+// صف شرائح قابل للسحب أفقيًا على الموبايل (لأن سلاسل القناة كثيرة)
+function scrollChipsRow(kind, label, entries, activeValue) {
+  return '<div class="row chips-row"><span class="label">' + esc(label) + '</span>' +
+    '<div class="chips-scroll">' +
+    entries.map((entry) =>
+      '<button type="button" class="chip" data-kind="' + kind + '" data-value="' + esc(entry.value) + '" aria-pressed="' +
+      (entry.value === activeValue ? 'true' : 'false') + '">' + esc(entry.label) + '</button>').join('') +
+    '</div></div>';
 }
 
 function bioBlock(site, base) {
@@ -719,6 +731,419 @@ function seriesPage({ site, model, entry, base, origin }) {
     imageWidth: entry.items[0] ? entry.items[0].iw : undefined,
     imageHeight: entry.items[0] ? entry.items[0].ih : undefined,
     imageAlt: entry.name,
+    type: 'website',
+    jsonLd
+  }) + body;
+}
+
+/* ==================== حلقات القناة (YouTube) ==================== */
+
+const VIDEOS_PER_PAGE = 60;
+const VIDEOS_INDEX = '/videos-index.json';
+
+async function loadYoutube(env, origin) {
+  const res = await readAsset(env, origin, YOUTUBE_ASSET);
+  if (!res) return null;
+  let doc = null;
+  try { doc = await res.json(); } catch { return null; }
+  if (!doc || !Array.isArray(doc.videos)) return null;
+  return doc;
+}
+
+// المدة بصيغة يوتيوب: 4:07 و1:02:33
+function fmtDur(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  if (!total) return '';
+  const pad = (n) => (n < 10 ? '0' + n : String(n));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h ? h + ':' + pad(m) + ':' + pad(s) : m + ':' + pad(s);
+}
+
+function buildVideoModel(doc) {
+  const rawSeries = Array.isArray(doc && doc.series) ? doc.series : [];
+  const series = rawSeries
+    .filter((entry) => entry && entry.slug && entry.name)
+    .map((entry) => ({ slug: String(entry.slug), name: String(entry.name) }));
+  const nameBySlug = new Map(series.map((entry) => [entry.slug, entry.name]));
+  const items = ((doc && doc.videos) || [])
+    .filter((video) => video && video.id)
+    .map((video) => {
+      const id = String(video.id);
+      return {
+        id,
+        t: String(video.t || ''),
+        d: String(video.d || ''),
+        dur: Number(video.dur) || 0,
+        s: String(video.s || ''),
+        sName: nameBySlug.get(String(video.s || '')) || '',
+        img: String(video.img || ('/thumbs/' + id + '.jpg'))
+      };
+    });
+  items.sort((a, b) => (a.d === b.d ? (a.id < b.id ? 1 : -1) : (a.d < b.d ? 1 : -1)));
+  const counts = new Map();
+  for (const item of items) counts.set(item.s, (counts.get(item.s) || 0) + 1);
+  const seriesList = series
+    .map((entry) => ({ ...entry, count: counts.get(entry.slug) || 0 }))
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count);
+  return {
+    items,
+    series: seriesList,
+    total: items.length,
+    uncategorized: items.filter((item) => !item.sName).length,
+    channel: (doc && doc.channel) || {}
+  };
+}
+
+// كارت الحلقة: الصورة والمدة وفتح المشغل داخل الصفحة (وبلا JS يفتح يوتيوب).
+function videoCard(item, base) {
+  const dur = fmtDur(item.dur);
+  const meta = [item.sName, item.d ? arDate(item.d) : ''].filter(Boolean).join(' · ');
+  return '<li class="card">' +
+    '<button type="button" class="vopen" aria-label="تشغيل الحلقة: ' + esc(item.t) + '"' +
+    ' data-yt="' + esc(item.id) + '" data-title="' + esc(item.t) + '" data-meta="' + esc(meta) + '">' +
+    '<span class="thumb">' +
+    '<img src="' + esc(item.img) + '" alt="" loading="lazy" decoding="async" width="1280" height="720"' +
+    ' onerror="this.onerror=null;this.src=\'https://i.ytimg.com/vi/' + esc(item.id) + '/hqdefault.jpg\'">' +
+    (dur ? '<span class="dur">' + esc(dur) + '</span>' : '') +
+    '<span class="play" aria-hidden="true"></span>' +
+    '</span>' +
+    '<span class="body"><span class="title">' + esc(item.t) + '</span>' +
+    '<span class="meta">' + (item.sName ? '<span class="s">' + esc(item.sName) + '</span>' : '') +
+    (item.d ? '<span>' + esc(arDate(item.d)) + '</span>' : '') + '</span></span>' +
+    '</button></li>';
+}
+
+function videoGrid(items) {
+  return '<ul class="grid" id="vgrid">' + items.map((item) => videoCard(item)).join('') + '</ul>' +
+    '<p class="empty" id="vempty" hidden>لا توجد حلقات مطابقة لهذا البحث.</p>';
+}
+
+function pagerHtml(current, pages, base) {
+  if (pages <= 1) return '';
+  const href = (n) => base + '/videos' + (n > 1 ? '/' + n : '');
+  const wanted = [...new Set([1, pages, current - 1, current, current + 1])]
+    .filter((n) => n >= 1 && n <= pages)
+    .sort((a, b) => a - b);
+  const parts = [];
+  let last = 0;
+  for (const n of wanted) {
+    if (last && n - last > 1) parts.push('<span class="pg gap" aria-hidden="true">…</span>');
+    parts.push(n === current
+      ? '<span class="pg now" aria-current="page">' + n + '</span>'
+      : '<a class="pg" href="' + href(n) + '">' + n + '</a>');
+    last = n;
+  }
+  const prev = current > 1
+    ? '<a class="pg nav" href="' + href(current - 1) + '" rel="prev">السابق</a>'
+    : '<span class="pg nav off">السابق</span>';
+  const next = current < pages
+    ? '<a class="pg nav" href="' + href(current + 1) + '" rel="next">التالي</a>'
+    : '<span class="pg nav off">التالي</span>';
+  return '<nav class="pager" id="vpager" aria-label="صفحات حلقات القناة">' + prev + parts.join('') + next + '</nav>' +
+    '<p class="pager-note" id="vpager-note">صفحة ' + current + ' من ' + pages + '</p>';
+}
+
+const VIDEOS_SCRIPT = `
+(function(){
+  var wrap = document.getElementById('vlist');
+  if (!wrap) return;
+  var grid = document.getElementById('vgrid');
+  if (!grid) return;
+  var empty = document.getElementById('vempty');
+  var count = document.getElementById('vcount');
+  var pager = document.getElementById('vpager');
+  var pagerNote = document.getElementById('vpager-note');
+  var more = document.getElementById('vmore');
+  var moreBtn = document.getElementById('vmorebtn');
+  var reset = document.getElementById('vreset');
+  var input = document.getElementById('vq');
+  var panel = document.getElementById('vplayer');
+  var slot = document.getElementById('vplayer-slot');
+  var pTitle = document.getElementById('vplayer-title');
+  var pMeta = document.getElementById('vplayer-meta');
+  var pClose = document.getElementById('vplayer-close');
+  var PER = 60;
+  var baseCards = [].slice.call(grid.querySelectorAll('.card'));
+  var baseCount = wrap.getAttribute('data-count') || '';
+  var indexUrl = wrap.getAttribute('data-index') || '';
+  var index = null, loading = false, pending = null;
+  var state = { q: '', series: 'all', year: 'all', shown: 0, list: null };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function norm(value){
+    return String(value || '')
+      .replace(/[\\u064B-\\u0652\\u0670\\u0640]/g, '')
+      .replace(/[\\u0623\\u0625\\u0622\\u0671]/g, '\\u0627').replace(/\\u0649/g, '\\u064A')
+      .replace(/\\u0624/g, '\\u0648').replace(/\\u0626/g, '\\u064A').replace(/\\u0629/g, '\\u0647')
+      .replace(/[^\\u0621-\\u064Aa-zA-Z0-9 ]/g, ' ')
+      .replace(/\\s+/g, ' ').trim().toLowerCase();
+  }
+  var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  function arDate(iso){
+    var m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(iso || ''));
+    if (!m) return '';
+    return Number(m[3]) + ' ' + (MONTHS[Number(m[2]) - 1] || '') + ' ' + m[1];
+  }
+  function fmtDur(seconds){
+    var t = Math.max(0, Math.round(Number(seconds) || 0));
+    if (!t) return '';
+    var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    var pad = function(n){ return n < 10 ? '0' + n : '' + n; };
+    return h ? h + ':' + pad(m) + ':' + pad(s) : m + ':' + pad(s);
+  }
+  function escHtml(value){
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function cardHtml(item){
+    var id = String(item[0]), title = String(item[1] || ''), date = String(item[2] || '');
+    var dur = item[3], si = Number(item[4]);
+    var seriesName = (index && si >= 0 && index.s[si]) ? index.s[si][1] : '';
+    var meta = [seriesName, arDate(date)].filter(Boolean).join(' · ');
+    var d = fmtDur(dur);
+    return '<li class="card"><button type="button" class="vopen" aria-label="تشغيل الحلقة: ' + escHtml(title) + '"' +
+      ' data-yt="' + escHtml(id) + '" data-title="' + escHtml(title) + '" data-meta="' + escHtml(meta) + '">' +
+      '<span class="thumb"><img src="/thumbs/' + encodeURIComponent(id) + '.jpg" alt="" loading="lazy" decoding="async" width="1280" height="720"' +
+      ' onerror="this.onerror=null;this.src=\\'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/hqdefault.jpg\\'">' +
+      (d ? '<span class="dur">' + d + '</span>' : '') +
+      '<span class="play" aria-hidden="true"></span></span>' +
+      '<span class="body"><span class="title">' + escHtml(title) + '</span>' +
+      '<span class="meta">' + (seriesName ? '<span class="s">' + escHtml(seriesName) + '</span>' : '') +
+      (date ? '<span>' + escHtml(arDate(date)) + '</span>' : '') + '</span></span></button></li>';
+  }
+
+  function openPlayer(id, title, meta){
+    if (!panel || !slot) return;
+    slot.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) +
+      '?autoplay=1&rel=0" title="' + escHtml(title) + '" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+    if (pTitle) pTitle.textContent = title;
+    if (pMeta) pMeta.textContent = meta || '';
+    panel.hidden = false;
+    try { panel.scrollIntoView(reduce ? true : { behavior: 'smooth', block: 'start' }); } catch (e) { panel.scrollIntoView(); }
+  }
+  function closePlayer(){
+    if (!panel) return;
+    panel.hidden = true;
+    if (slot) slot.innerHTML = '';
+  }
+
+  grid.addEventListener('click', function(event){
+    var card = event.target.closest ? event.target.closest('.vopen') : null;
+    if (!card) return;
+    var id = card.getAttribute('data-yt');
+    if (!id) return;
+    event.preventDefault();
+    openPlayer(id, card.getAttribute('data-title') || '', card.getAttribute('data-meta') || '');
+  });
+  if (pClose) pClose.addEventListener('click', closePlayer);
+  document.addEventListener('keydown', function(event){ if (event.key === 'Escape') closePlayer(); });
+
+  function ensureIndex(cb){
+    if (index) { cb(); return; }
+    pending = cb;
+    if (loading) return;
+    loading = true;
+    fetch(indexUrl).then(function(response){ return response.json(); }).then(function(doc){
+      index = doc && doc.v ? doc : { s: [], v: [] };
+    }).catch(function(){ index = { s: [], v: [] }; }).then(function(){
+      loading = false;
+      var run = pending; pending = null;
+      if (run) run();
+    });
+  }
+
+  function addMore(){
+    var list = state.list || [];
+    var slice = list.slice(state.shown, state.shown + PER);
+    var html = '';
+    for (var i = 0; i < slice.length; i++) html += cardHtml(slice[i]);
+    grid.insertAdjacentHTML('beforeend', html);
+    state.shown += slice.length;
+    if (count) count.textContent = list.length ? ('يعرض ' + state.shown + ' من ' + list.length + ' حلقة') : 'لا نتائج';
+    if (empty) empty.hidden = list.length !== 0;
+    if (more) more.hidden = state.shown >= list.length;
+  }
+
+  function applyFilter(){
+    ensureIndex(function(){
+      var all = index.v || [];
+      var wanted = -2; // -2: كل السلاسل، -1: غير مصنف، 0+: فهرس السلسلة
+      if (state.series === 'none') wanted = -1;
+      else if (state.series !== 'all') {
+        wanted = -1;
+        for (var k = 0; k < (index.s || []).length; k++) {
+          if (String(index.s[k][0]) === state.series) { wanted = k; break; }
+        }
+      }
+      var list = [];
+      for (var i = 0; i < all.length; i++) {
+        var item = all[i];
+        if (wanted !== -2 && Number(item[4]) !== wanted) continue;
+        if (state.year !== 'all' && String(item[2] || '').slice(0, 4) !== state.year) continue;
+        if (state.q && norm(item[1]).indexOf(state.q) === -1) continue;
+        list.push(item);
+      }
+      state.list = list;
+      state.shown = 0;
+      grid.innerHTML = '';
+      if (pager) pager.hidden = true;
+      if (pagerNote) pagerNote.hidden = true;
+      if (reset) reset.hidden = false;
+      addMore();
+    });
+  }
+
+  function restore(){
+    state.q = ''; state.series = 'all'; state.year = 'all'; state.list = null; state.shown = 0;
+    if (input) input.value = '';
+    grid.innerHTML = '';
+    for (var i = 0; i < baseCards.length; i++) grid.appendChild(baseCards[i]);
+    if (count) count.textContent = baseCount;
+    if (empty) empty.hidden = true;
+    if (more) more.hidden = true;
+    if (reset) reset.hidden = true;
+    if (pager) pager.hidden = false;
+    if (pagerNote) pagerNote.hidden = false;
+    var chips = document.querySelectorAll('.chip[data-kind]');
+    for (var c = 0; c < chips.length; c++) chips[c].setAttribute('aria-pressed', String(chips[c].getAttribute('data-value') === 'all'));
+  }
+
+  if (input) {
+    var timer = 0;
+    input.addEventListener('input', function(){
+      clearTimeout(timer);
+      timer = setTimeout(function(){ state.q = norm(input.value); applyFilter(); }, 160);
+    });
+  }
+  var chips = document.querySelectorAll('.chip[data-kind]');
+  for (var k = 0; k < chips.length; k++) {
+    chips[k].addEventListener('click', function(event){
+      var chip = event.currentTarget;
+      var kind = chip.getAttribute('data-kind');
+      state[kind] = chip.getAttribute('data-value');
+      var group = document.querySelectorAll('.chip[data-kind="' + kind + '"]');
+      for (var g = 0; g < group.length; g++) group[g].setAttribute('aria-pressed', String(group[g] === chip));
+      applyFilter();
+    });
+  }
+  if (moreBtn) moreBtn.addEventListener('click', addMore);
+  if (reset) reset.addEventListener('click', restore);
+})();
+`;
+
+function videosPage({ site, yt, videos, page, base, origin }) {
+  const name = site.name || 'د/ حازم طه إسماعيل';
+  const total = videos.total;
+  const pages = Math.max(1, Math.ceil(total / VIDEOS_PER_PAGE));
+  const current = Math.min(Math.max(1, Number(page) || 1), pages);
+  const start = (current - 1) * VIDEOS_PER_PAGE;
+  const items = videos.items.slice(start, start + VIDEOS_PER_PAGE);
+  const canonical = origin + base + '/videos' + (current > 1 ? '/' + current : '');
+  const fetched = String((videos.channel && videos.channel.fetchedAt) || '').slice(0, 10);
+  const shownCount = 'يعرض ' + items.length + ' من ' + total + ' حلقة';
+  const description = total
+    ? 'حلقات قناة ' + name + ' على يوتيوب: ' + total + ' حلقة بأسمائها ومدتها وتاريخ نشرها، مع بحث وتصنيف بالسلاسل، تُشغَّل داخل الموقع.'
+    : 'حلقات قناة ' + name + ' على يوتيوب داخل الموقع.';
+  const seriesChips = videos.series.map((entry) => ({
+    value: entry.slug,
+    label: entry.name + ' (' + entry.count + ')'
+  }));
+  if (videos.uncategorized) seriesChips.push({ value: 'none', label: 'غير مصنف (' + videos.uncategorized + ')' });
+  const years = [...new Set(videos.items.map((item) => String(item.d || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': canonical,
+        url: canonical,
+        name: 'حلقات القناة — ' + name,
+        description,
+        inLanguage: 'ar',
+        isPartOf: { '@type': 'WebSite', name: site.siteName || name, url: origin + base + '/' },
+        about: { '@type': 'Person', name, sameAs: site.youtube ? [site.youtube] : undefined }
+      },
+      {
+        '@type': 'ItemList',
+        numberOfItems: total,
+        itemListOrder: 'https://schema.org/ItemListOrderDescending',
+        itemListElement: items.slice(0, 60).map((item, index) => ({
+          '@type': 'ListItem',
+          position: start + index + 1,
+          item: {
+            '@type': 'VideoObject',
+            name: item.t,
+            thumbnailUrl: [origin + item.img],
+            uploadDate: item.d || undefined,
+            duration: item.dur ? 'PT' + item.dur + 'S' : undefined,
+            embedUrl: 'https://www.youtube-nocookie.com/embed/' + item.id,
+            url: origin + base + '/videos' + (current > 1 ? '/' + current : '')
+          }
+        }))
+      }
+    ]
+  };
+  const stats =
+    '<ul class="stats">' +
+    (total ? '<li><b>' + total + '</b><span>حلقة على القناة</span></li>' : '') +
+    (videos.series.length ? '<li><b>' + videos.series.length + '</b><span>سلسلة</span></li>' : '') +
+    (fetched ? '<li><b>' + esc(arDate(fetched)) + '</b><span>آخر تحديث من يوتيوب</span></li>' : '') +
+    '</ul>';
+  const toolbar = total
+    ? '<div class="toolbar">' +
+      '<div class="search">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+      '<input id="vq" type="search" inputmode="search" placeholder="ابحث في عناوين حلقات القناة…" autocomplete="off" aria-label="بحث في عناوين حلقات القناة">' +
+      '</div>' +
+      '<div class="filters">' +
+      scrollChipsRow('series', 'السلسلة', [{ value: 'all', label: 'الكل' }, ...seriesChips], 'all') +
+      (years.length > 1 ? chipsRow('year', 'السنة', [{ value: 'all', label: 'الكل' }, ...years.map((year) => ({ value: year, label: year }))], 'all') : '') +
+      '<div class="row"><button type="button" class="chip reset" id="vreset" hidden>مسح التصفية</button></div>' +
+      '</div></div>'
+    : '';
+  const playerPanel = total
+    ? '<section class="vplayer" id="vplayer" hidden aria-label="مشغل الحلقة">' +
+      '<div class="vplayer-frame" id="vplayer-slot"></div>' +
+      '<div class="vplayer-body">' +
+      '<h2 id="vplayer-title"></h2>' +
+      '<p class="meta" id="vplayer-meta"></p>' +
+      '<div class="vplayer-actions">' +
+      '<button type="button" class="btn ghost" id="vplayer-close">إغلاق المشغل</button>' +
+      '</div></div></section>'
+    : '';
+  const body =
+    topbar(site, base, 'videos') +
+    '<main id="main"><div class="wrap">' +
+    '<nav class="crumb" aria-label="مسار التصفح"><a href="' + base + '/">الرئيسية</a><span>/</span><span>حلقات القناة</span></nav>' +
+    '<section class="hero" style="padding-top:18px">' +
+    '<p class="eyebrow">أرشيف القناة على يوتيوب</p>' +
+    '<h1>حلقات القناة</h1>' +
+    '<p class="lede">كل ما نُشر على قناة ' + esc(name) + ' على يوتيوب، من الأحدث إلى الأقدم: الاسم والمدة وتاريخ النشر، مع بحث فوري وتصنيف بالسلاسل. الفيديوهات تُشغَّل داخل الموقع من يوتيوب بلا إعادة استضافة.</p>' +
+    stats +
+    '</section>' +
+    toolbar +
+    playerPanel +
+    '<div class="vlist" id="vlist" data-total="' + total + '" data-count="' + esc(shownCount) + '" data-index="' + VIDEOS_INDEX + '?v=' + esc(String(fetched || '')) + '">' +
+    '<p class="count" id="vcount" role="status" aria-live="polite">' + esc(shownCount) + '</p>' +
+    (total ? videoGrid(items) : '<p class="empty">لم تُحدَّث بيانات القناة بعد، وستظهر الحلقات هنا فور سحبها من يوتيوب.</p>') +
+    '<p class="more" id="vmore" hidden><button type="button" class="btn ghost" id="vmorebtn">عرض المزيد</button></p>' +
+    pagerHtml(current, pages, base) +
+    '</div>' +
+    '<p class="note" style="margin-top:22px">البيانات محدَّثة من يوتيوب مباشرة، وتُخزَّن مع الموقع فلا يُنادى الـAPI عند كل زيارة. لمشاهدة أرشيف الموقع القديم <a href="' + base + '/#archive">اذهب إلى قسم الحلقات</a>.</p>' +
+    '</div></main>' +
+    '<script>' + VIDEOS_SCRIPT + '</script>' +
+    pageFoot(site, base, origin);
+  return pageHead({
+    site, base, origin,
+    title: (current > 1 ? 'حلقات القناة — صفحة ' + current + ' — ' : 'حلقات القناة — ') + name,
+    description,
+    canonical,
+    image: items[0] ? items[0].img : '/og-home.jpg',
+    imageAlt: 'حلقات قناة ' + name,
     type: 'website',
     jsonLd
   }) + body;
@@ -1184,12 +1609,16 @@ function notFoundPage({ site, base, origin }) {
   }) + body;
 }
 
-function sitemapXml({ model, base, origin }) {
+function sitemapXml({ model, videos, base, origin }) {
   const url = (path, lastmod, priority) =>
     '<url><loc>' + esc(origin + base + path) + '</loc>' +
     (lastmod ? '<lastmod>' + esc(lastmod) + '</lastmod>' : '') +
     (priority ? '<priority>' + priority + '</priority>' : '') + '</url>';
   const newest = model.items.reduce((max, item) => (item.d > max ? item.d : max), '');
+  // صفحات حلقات القناة: صفحة أولى + صفحة لكل 60 حلقة
+  const videoPageCount = videos && videos.total ? Math.ceil(videos.total / VIDEOS_PER_PAGE) : 0;
+  const videoPages = [];
+  for (let n = 2; n <= videoPageCount; n++) videoPages.push(url('/videos/' + n, '', '0.4'));
   return '<?xml version="1.0" encoding="UTF-8"?>' +
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     url('/', newest, '1.0') +
@@ -1200,6 +1629,7 @@ function sitemapXml({ model, base, origin }) {
     url('/links', '', '0.8') +
     url('/books', '', '0.6') +
     url('/articles', '', '0.6') +
+    (videoPageCount ? url('/videos', '', '0.9') + videoPages.join('') : '') +
     model.seriesList.map((entry) => url('/series/' + entry.slug, '', '0.6')).join('') +
     model.items.map((item) => url('/lesson/' + item.id, item.d, '0.7')).join('') +
     '</urlset>';
@@ -1255,7 +1685,8 @@ export async function hazemRoute(request, env, securityHeaders) {
   const ctx = { site, model, base, origin: url.origin };
 
   if (path === '/sitemap.xml') {
-    return new Response(request.method === 'HEAD' ? null : sitemapXml(ctx), {
+    const videos = await loadYoutube(env, url.origin);
+    return new Response(request.method === 'HEAD' ? null : sitemapXml({ ...ctx, videos: videos ? buildVideoModel(videos) : null }), {
       status: 200,
       headers: { ...headers, 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
     });
@@ -1300,6 +1731,17 @@ export async function hazemRoute(request, env, securityHeaders) {
       return new Response(request.method === 'HEAD' ? null : notFoundPage(ctx), { status: 404, headers: { ...html, 'Cache-Control': 'no-store' } });
     }
     return new Response(request.method === 'HEAD' ? null : lessonPage({ ...ctx, item }), { status: 200, headers: html });
+  }
+  const videosMatch = /^\/videos(?:\/(\d{1,3}))?\/?$/.exec(path);
+  if (videosMatch) {
+    const doc = await loadYoutube(env, url.origin);
+    const videos = buildVideoModel(doc);
+    const pageNumber = videosMatch[1] ? Number(videosMatch[1]) : 1;
+    const pageCount = Math.max(1, Math.ceil(videos.total / VIDEOS_PER_PAGE));
+    if (!Number.isFinite(pageNumber) || pageNumber < 1 || pageNumber > pageCount) {
+      return new Response(request.method === 'HEAD' ? null : notFoundPage(ctx), { status: 404, headers: { ...html, 'Cache-Control': 'no-store' } });
+    }
+    return new Response(request.method === 'HEAD' ? null : videosPage({ ...ctx, yt: doc, videos, page: pageNumber }), { status: 200, headers: html });
   }
   const seriesMatch = SERIES_RE.exec(path);
   if (seriesMatch) {

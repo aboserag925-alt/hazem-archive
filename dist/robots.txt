@@ -4,4 +4,4 @@ Allow: /
 User-agent: GPTBot
 Allow: /
 
-Sitemap: https://drhazem.horrass96.com/sitemap.xml
+Sitemap: https://youtube-archive.hazem-archive.pages.dev/sitemap.xml

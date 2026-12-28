@@ -1,0 +1,36 @@
+name: Preview
+
+# معاينة لكل فرع (بلا لمس الإنتاج): نشر تجريبي على نفس مشروع Pages
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+
+      - name: Build static site
+        env:
+          SITE_ORIGIN: https://${{ github.ref_name }}.hazem-archive.pages.dev
+        run: npm run build:static
+
+      - name: Deploy preview to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name hazem-archive --branch ${{ github.ref_name }}
